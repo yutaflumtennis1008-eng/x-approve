@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="format-detection" content="telephone=no">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self'; connect-src https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="運営ノート">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#f3f6f8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#12181c" media="(prefers-color-scheme: dark)">
+<title>運営ノート</title>
+<link rel="icon" type="image/png" sizes="32x32" href="icon-32.png">
+<link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
+<!-- この画面には中身がない。中身は暗号文で届き、つないだ端末だけが持つ鍵で開く。 -->
+<style>
+:root{--bg:#f3f6f8;--card:#fff;--text:#1d2529;--sub:#5d6b73;--line:#dfe6ea;--main:#1f6f8b;--on:#fff;--soft:#e4eff3;--ok:#2e7d32;--okbg:#e6f4e8;--bad:#b3261e;--badbg:#fdecea;--warn:#8a5300;--warnbg:#fff3dc}
+@media (prefers-color-scheme:dark){:root{--bg:#12181c;--card:#1c252a;--text:#e8eef1;--sub:#9fb0b9;--line:#2f3b42;--main:#6cc0da;--on:#0d2028;--soft:#20343c;--ok:#8fd694;--okbg:#1b3020;--bad:#ff9d94;--badbg:#3a1f1d;--warn:#f3c67a;--warnbg:#372a14}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 -apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;padding:calc(env(safe-area-inset-top) + 12px) 16px calc(env(safe-area-inset-bottom) + 84px)}
+main{max-width:640px;margin:0 auto}
+header{max-width:640px;margin:0 auto 10px;display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+h1{font-size:24px;margin:0}
+h2{font-size:15px;margin:24px 2px 8px;color:var(--sub);font-weight:600}
+h3{font-size:17px;margin:0 0 4px;line-height:1.45}
+p{margin:0}
+.sub{font-size:13px;color:var(--sub)}
+.card{background:var(--card);border-radius:14px;padding:14px 16px;margin-bottom:10px;border:1px solid var(--line)}
+.state{display:flex;gap:10px;align-items:flex-start;border-radius:14px;padding:12px 14px;margin-bottom:10px;font-size:15px}
+.state b{display:block}
+.good{background:var(--okbg);color:var(--ok)}.bad{background:var(--badbg);color:var(--bad)}
+.rest{text-align:center;padding:26px 16px;font-size:20px;font-weight:700}
+.rest .sub{font-weight:400;margin-top:4px}
+button,.btn{font:inherit;font-weight:600;min-height:44px;border:0;border-radius:11px;padding:9px 16px;background:var(--main);color:var(--on);text-decoration:none;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+button.soft,.btn.soft{background:var(--soft);color:var(--main)}
+button:disabled{opacity:.5}
+.full{width:100%;margin-top:10px}
+.row{display:flex;gap:10px;align-items:center;justify-content:space-between}
+.row>.grow{flex:1;min-width:0}
+.list{padding:0}
+.list>*{padding:12px 16px;border-top:1px solid var(--line)}
+.list>*:first-child{border-top:0}
+.tag{display:inline-block;font-size:12px;line-height:1.5;border-radius:6px;padding:1px 7px;background:var(--soft);color:var(--main);white-space:nowrap}
+.tag.warn{background:var(--warnbg);color:var(--warn)}.tag.bad{background:var(--badbg);color:var(--bad)}.tag.good{background:var(--okbg);color:var(--ok)}
+.time{font-variant-numeric:tabular-nums;font-weight:600;min-width:48px}
+.num{font-size:24px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.25}
+.num small{font-size:14px;font-weight:500;color:var(--sub);margin-left:2px}
+.bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin:6px 0 4px}
+.bar i{display:block;height:100%;background:var(--main);border-radius:4px}
+.bar i.full-ok{background:var(--ok)}
+.rule{padding:10px 0;border-top:1px solid var(--line);margin-top:10px}
+.now{margin-top:10px;padding:10px 12px;border-radius:10px;background:var(--soft)}
+a{color:var(--main)}
+label{display:block;font-size:14px;color:var(--sub);margin:10px 0 4px}
+input,textarea{font:inherit;font-size:16px;width:100%;min-height:44px;padding:9px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--text)}
+textarea{min-height:84px}
+.done{color:var(--sub);text-decoration:line-through}
+details>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--main);font-weight:600;list-style:none}
+details>summary::-webkit-details-marker{display:none}
+details>summary::after{content:"＋";margin-left:auto}details[open]>summary::after{content:"−"}
+.pre{white-space:pre-wrap;word-break:break-word;font-size:14px}
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);display:flex;justify-content:center}
+nav button{flex:1;max-width:210px;background:none;color:var(--sub);border-radius:0;min-height:56px;flex-direction:column;font-size:13px;gap:2px;padding:6px}
+nav button[aria-current=page]{color:var(--main)}
+nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.dot{display:inline-block;min-width:18px;height:18px;border-radius:9px;background:var(--bad);color:var(--card);font-size:12px;line-height:18px;text-align:center;padding:0 5px;position:absolute;margin:-6px 0 0 30px}
+.clip{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.rule>details>summary{min-height:36px;font-size:14px;font-weight:500}.rule:has(+.rule)>details:not([open]){margin-bottom:-6px}
+#toast{position:fixed;left:16px;right:16px;bottom:calc(env(safe-area-inset-bottom) + 72px);max-width:608px;margin:0 auto;background:var(--text);color:var(--bg);border-radius:12px;padding:12px 16px;font-size:15px;display:none}
+:focus-visible{outline:3px solid var(--main);outline-offset:2px}
+</style>
+</head>
+<body>
+<header><h1 id="title">運営ノート</h1><button class="soft" id="reload" hidden>更新</button></header>
+<main id="main"></main>
+<nav id="nav" hidden></nav>
+<div id="toast" role="status"></div>
+<script>
+'use strict';
+const API = 'https://script.google.com/macros/s/AKfycbz7rul_H-flSRzJ4UnvSeG1jAKQ23AJjQP_TMoABDZUjjYo_Ks-4aDQvwUeHF1ID5rc9A/exec';
+const STALE_MIN = 45;      // これより古い中身は「更新が止まっている」と出す（PC は10分おきに送る）
+const WEEK = ['日', '月', '火', '水', '木', '金', '土'];
+const $ = id => document.getElementById(id);
+let data = null, pending = [], tab = 'today', loading = false, offline = '';
+
+// ---- 部品 ----
+function h(tag, attrs, ...kids) {
+  const [name, ...cls] = tag.split('.');
+  const e = document.createElement(name || 'div');
+  if (cls.length) e.className = cls.join(' ');
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (k === 'on') e.addEventListener('click', v);
+    else if (v === true) e.setAttribute(k, '');
+    else if (v !== false && v != null) e.setAttribute(k, v);
+  }
+  kids.flat(9).forEach(k => { if (k != null && k !== false && k !== '') e.append(k); });
+  return e;
+}
+const link = (url, text, cls = '') => /^https:\/\//.test(url || '') ? h('a' + cls, { href: url, target: '_blank', rel: 'noopener noreferrer' }, text) : null;
+const fmt = n => Number(n).toLocaleString('ja-JP');
+const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } } };
+function toast(t) { $('toast').textContent = t; $('toast').style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => { $('toast').style.display = 'none'; }, 3500); }
+
+// ---- 日付（PC の時刻＝日本時間） ----
+const jst = s => new Date(s.length > 10 ? s + ':00+09:00' : s + 'T00:00:00+09:00');
+const nowText = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 16);
+const todayText = () => nowText().slice(0, 10);
+const daysTo = d => Math.round((jst(d) - jst(todayText())) / 864e5);
+function dayLabel(d) {
+  const n = daysTo(d), w = new Date(d + 'T00:00:00Z').getUTCDay(), md = `${+d.slice(5, 7)}/${+d.slice(8)}（${WEEK[w]}）`;
+  return n === 0 ? `今日 ${md}` : n === 1 ? `明日 ${md}` : (d.slice(0, 4) !== todayText().slice(0, 4) && n > 60 ? d.slice(0, 4) + '/' : '') + md;
+}
+const left = n => n > 0 ? `あと${n}日` : n === 0 ? '今日まで' : `${-n}日すぎています`;
+const stamp = at => `${+at.slice(5, 7)}/${+at.slice(8, 10)} ${at.slice(11, 16)}`;
+
+// ---- 鍵と暗号（PC 側と同じ形） ----
+const enc = new TextEncoder(), dec = new TextDecoder();
+const b64 = u => { let s = ''; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode(...u.subarray(i, i + 8192)); return btoa(s); };
+const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+const hex = u => [...u].map(x => x.toString(16).padStart(2, '0')).join('');
+let keys = null;
+async function hmac(key, bytes) {
+  const k = await crypto.subtle.importKey('raw', key, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  return new Uint8Array(await crypto.subtle.sign('HMAC', k, bytes));
+}
+async function openKeys() {
+  if (keys) return keys;
+  const s = store.get('unei.key');
+  if (!s) return null;
+  const k = unb64(s);
+  const aes = await crypto.subtle.importKey('raw', await hmac(k, enc.encode('enc')), 'AES-CBC', false, ['encrypt', 'decrypt']);
+  return keys = { aes, mac: await hmac(k, enc.encode('mac')), token: hex(await hmac(k, enc.encode('auth'))) };
+}
+function join(...a) { const o = new Uint8Array(a.reduce((n, x) => n + x.length, 0)); let p = 0; for (const x of a) { o.set(x, p); p += x.length; } return o; }
+async function seal(kind, obj) {
+  const iv = crypto.getRandomValues(new Uint8Array(16));
+  const body = join(iv, new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-CBC', iv }, keys.aes, enc.encode(JSON.stringify(obj)))));
+  return b64(join(body, await hmac(keys.mac, join(enc.encode(kind), body))));
+}
+async function unseal(kind, text) {
+  const all = unb64(text), body = all.subarray(0, -32), mac = all.subarray(-32), want = await hmac(keys.mac, join(enc.encode(kind), body));
+  if (want.reduce((d, x, i) => d | (x ^ mac[i]), 0)) throw new Error('mac');
+  let raw = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-CBC', iv: body.subarray(0, 16) }, keys.aes, body.subarray(16)));
+  if (kind === 'D1') raw = new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+  return JSON.parse(dec.decode(raw));
+}
+async function post(body) {
+  const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(body) });
+  return r.json();
+}
+
+// ---- 読み込み ----
+async function load(quiet) {
+  if (loading || !await openKeys()) return;
+  loading = true; $('reload').disabled = true;
+  try {
+    const r = await post({ a: 'get', t: keys.token });
+    if (!r.ok) { if (r.error === 'forbidden') return pairView('この端末の鍵は使えなくなりました。新しい番号でつなぎ直してください。'); throw new Error(r.error); }
+    if (r.blob) { data = await unseal('D1', r.blob); store.set('unei.last', r.blob); }
+    pending = [];
+    for (const i of r.inputs) try { pending.push(await unseal('I1', i.d)); } catch (e) { /* ほかの鍵で書かれたもの */ }
+    offline = '';
+    if (!editing()) render();
+    if (!quiet) toast('更新しました');
+  } catch (e) {
+    offline = 'つながりませんでした。前に読んだ内容を出しています。';
+    if (!editing()) render();
+  } finally { loading = false; $('reload').disabled = false; }
+}
+const editing = () => [...document.querySelectorAll('#main input,#main textarea')].some(e => e.value !== e.defaultValue || e === document.activeElement);
+
+async function send(inp, msg) {
+  await openKeys();
+  const full = { id: hex(crypto.getRandomValues(new Uint8Array(8))), at: nowText(), ...inp };
+  const r = await post({ a: 'input', t: keys.token, d: await seal('I1', full) });
+  if (!r.ok) throw new Error(r.error);
+  pending.push(full);
+  render();
+  toast(msg);
+}
+function submit(btn, make, msg) {
+  return async () => {
+    let inp;
+    try { inp = make(); } catch (e) { return toast(e.message); }
+    btn().disabled = true;
+    try { await send(inp, msg); } catch (e) { toast('送れませんでした。電波のよい所でもう一度押してください。'); btn().disabled = false; }
+  };
+}
+
+// PC がまだ受け取っていない書き込みを重ねて見せる
+function view() {
+  const d = JSON.parse(JSON.stringify(data));
+  for (const p of pending) {
+    if (p.type === 'metric' && d.metrics[p.metric]) d.metrics[p.metric].series.push([p.at, p.value, '手入力']);
+    if (p.type === 'event_add') d.events.push({ id: 'u-' + p.id, date: p.date, title: p.title });
+    if (p.type === 'event_done') { const e = d.events.find(x => x.id === p.event); if (e) e.done = p.done; }
+    if (p.type === 'decide') { const x = d.decisions.find(y => y.id === p.decision); if (x) x.result = { at: p.at, text: p.text, values: {} }; }
+  }
+  for (const m of Object.values(d.metrics)) m.series.sort((a, b) => a[0] < b[0] ? -1 : 1);
+  d.events.sort((a, b) => a.date < b.date ? -1 : 1);
+  d.decisions.sort((a, b) => a.due < b.due ? -1 : 1);
+  return d;
+}
+
+// ---- 判断の計算（Windows 版の Judge と同じ決まり） ----
+function judge(d, dc) {
+  const rules = dc.rules.map(r => {
+    const m = d.metrics[r.metric], last = m.series[m.series.length - 1];
+    return { ...r, m, cur: last ? last[1] : null, at: last ? last[0] : '', how: last ? last[2] : m.how, met: last ? last[1] >= r.need : null };
+  });
+  const known = rules.every(r => r.met !== null);
+  const hit = known && dc.outcomes.find(o => o.when.every((w, i) => w === null || w === rules[i].met));
+  const askFrom = new Date(jst(dc.due) - dc.ask_days * 864e5 + 9 * 3600e3).toISOString().slice(0, 10);
+  const need = rules.filter(r => r.m.how === '手入力' && (!r.at || r.at.slice(0, 10) < askFrom));
+  return { rules, known, text: hit ? hit.text : '', near: daysTo(dc.due) <= dc.ask_days, need };
+}
+
+// ---- 画面 ----
+function render() {
+  if (!data) { $('main').replaceChildren(h('p.card', null, offline ? 'つながりませんでした。電波を確かめて「更新」を押してください。' : '読み込んでいます…')); return; }
+  const d = view(), y = scrollY;
+  $('title').textContent = { today: '今日', goal: '目標', plan: '予定' }[tab];
+  $('main').replaceChildren(...freshness(d), ...{ today: todayView, goal: goalView, plan: planView }[tab](d).flat(9).filter(Boolean));
+  drawNav(d);
+  scrollTo(0, y);
+}
+function drawNav(d) {
+  const n = d.todo.reduce((s, t) => s + t.count, 0) + d.decisions.filter(x => !x.result && judge(d, x).near).length;
+  const icon = p => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); const q = document.createElementNS(s.namespaceURI, 'path'); q.setAttribute('d', p); s.append(q); return s; };
+  $('nav').replaceChildren(...[
+    ['today', '今日', 'M4 12l5 5L20 6'],
+    ['goal', '目標', 'M5 21V4m0 0h13l-3 4 3 4H5'],
+    ['plan', '予定', 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4']].map(([id, name, p]) =>
+    h('button', { 'aria-current': tab === id ? 'page' : null, on: () => { tab = id; scrollTo(0, 0); render(); scrollTo(0, 0); } },
+      id === 'today' && n ? h('span.dot', { 'aria-label': `要対応 ${n}件` }, String(n)) : null, icon(p), name)));
+  $('nav').hidden = false; $('reload').hidden = false;
+}
+function freshness(d) {
+  const out = [], min = Math.round((Date.now() - jst(d.made)) / 6e4);
+  if (offline) out.push(h('div.state.bad', null, offline));
+  if (min > STALE_MIN) out.push(h('div.state.bad', null, h('div', null, h('b', null, `${min < 120 ? min + '分' : min < 2880 ? Math.round(min / 60) + '時間' : Math.round(min / 1440) + '日'}前から更新がありません（最後は ${stamp(d.made)}）`), 'ノートPCの電源とインターネットを確かめてください。下の内容は、そのときのものです。')));
+  return out;
+}
+const stale = d => Date.now() - jst(d.made) > STALE_MIN * 6e4;
+
+function todoCards(d) {
+  const out = [];
+  if (d.todo.length) {
+    const n = d.todo.reduce((s, t) => s + t.count, 0);
+    out.push(h('div.card', null, h('h3', null, `投稿案・返信案を選ぶ（${n}件）`),
+      d.todo.map(t => h('div.rule', null, h('div.row', null, h('div.grow', null, h('div', null, `${t.title} ${t.count}件`), h('p.sub', null, `受付は${dayLabel(t.until)}まで`)), link(t.url, '選ぶ', '.btn')),
+        h('details', null, h('summary', null, '中身を見る'), t.items.map(i => h('p.sub', { style: 'margin-bottom:6px' }, `${i.id}　${i.text}`)))))));
+  }
+  for (const dc of d.decisions) {
+    if (dc.result) continue;
+    const j = judge(d, dc);
+    if (!j.near) continue;
+    out.push(h('div.card', null, h('span.tag.warn', null, left(daysTo(dc.due))), h('h3', null, dc.title),
+      j.need.length ? [h('p.sub', null, 'まず、今の数字を入れてください。'), j.need.map(r => numberForm(r.metric, r.m))] : h('p', null, `数字はそろっています。${j.text ? '結論は「' + j.text + '」です。' : ''}`),
+      h('button.full.soft', { on: () => { tab = 'goal'; render(); const e = $('d-' + dc.id); if (e) e.scrollIntoView(); } }, 'くわしく見て決める')));
+  }
+  return out;
+}
+function todayView(d) {
+  const bad = d.health.filter(x => !x.ok), auto = d.health[0], cards = todoCards(d), today = todayText();
+  const next = nextItems(d).filter(x => x.date >= today && !x.done).slice(0, 3);
+  return [
+    bad.map(x => h('div.state.bad', null, h('div', null, h('b', null, `${x.title}：${x.text}`), x.fix))),
+    !bad.length && !stale(d) ? h('div.state.good', null, `自動の仕組みは動いています（${stamp(d.made)} 時点）`) : null,
+    cards.length ? [h('h2', null, '先生がすること'), cards] : h('div.card.rest', null, '今日はすることなし', h('p.sub', null, '選ぶ案も、近い判断もありません')),
+    h('h2', null, '今日の投稿'),
+    d.made.slice(0, 10) !== today ? h('p.card.sub', null, '今日の分はまだ届いていません') :
+    d.posts_today.length ? h('div.card.list', null, d.posts_today.map(p => h('div.row', { style: 'align-items:flex-start' }, h('span.time', null, p.time), h('div.grow', null, h('div.clip', { style: 'font-size:15px' }, p.text), h('p.sub', null, p.lane)),
+      p.done ? link(p.url, '見る') : h('span.tag', null, '予約中')))) : h('p.card.sub', null, 'まだありません'),
+    h('h2', null, '次の予定'),
+    next.length ? h('div.card.list', null, next.map(x => h('div', null, h('p.sub', null, `${dayLabel(x.date)}　${left(daysTo(x.date)).replace('今日まで', '今日')}`), h('div', null, x.title)))) : h('p.card.sub', null, '予定はありません'),
+    h('details.card', { style: 'margin-top:24px' }, h('summary', null, '管理画面を開く'), d.links.map(l => h('div', { style: 'padding:9px 0' }, link(l.url, l.title)))),
+    h('details.card', null, h('summary', null, '動作のくわしい状態'), d.health.map(x => h('div.row', { style: 'padding:6px 0;align-items:flex-start' }, h('span.tag' + (x.ok ? '.good' : '.bad'), null, x.ok ? '正常' : '要確認'), h('div.grow', null, h('div', null, x.title), h('p.sub', null, x.text))))),
+  ];
+}
+function numberForm(id, m) {
+  const last = m.series[m.series.length - 1];
+  const inp = h('input', { type: 'text', inputmode: 'numeric', pattern: '[0-9]*', id: 'n-' + id + '-' + tab, autocomplete: 'off', placeholder: last ? `前回 ${fmt(last[1])}` : '' });
+  const btn = h('button', { on: submit(() => btn, () => {
+    const v = inp.value.replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)).replace(/[,，\s]/g, '');
+    if (!/^\d{1,9}$/.test(v)) throw new Error('数字だけを入れてください');
+    return { type: 'metric', metric: id, value: +v };
+  }, '記録しました') }, '記録');
+  return h('div', null, h('label', { for: inp.id }, `${m.label}（${m.unit}）`), h('div.row', null, h('div.grow', null, inp), btn), m.link ? h('p.sub', { style: 'margin-top:4px' }, link(m.link.url, m.link.title)) : null);
+}
+function decisionCard(d, dc) {
+  const j = judge(d, dc);
+  const box = h('textarea', { id: 't-' + dc.id, placeholder: '例：続ける。読まれ方が伸びているから' });
+  const btn = h('button.full', { on: submit(() => btn, () => { if (!box.value.trim()) throw new Error('決めたことを書いてください'); return { type: 'decide', decision: dc.id, text: box.value.trim().slice(0, 300) }; }, '決めたことを記録しました') }, '記録する');
+  return h('div.card', { id: 'd-' + dc.id },
+    h('div.row', null, h('span.sub', null, `${dayLabel(dc.due)}に決める`), h('span.tag' + (daysTo(dc.due) < 0 ? '.bad' : j.near ? '.warn' : ''), null, left(daysTo(dc.due)))),
+    h('h3', null, dc.title), h('p.sub', null, dc.background),
+    j.rules.map(r => {
+      const pct = r.cur === null ? 0 : Math.max(0, Math.min(100, (r.cur - r.from) / (r.need - r.from) * 100));
+      const days = r.at ? (jst(r.at) - jst(r.from_date)) / 864e5 : 0, rest = daysTo(dc.due);
+      const guess = r.m.unit === '回' && days >= 1 && rest > 0 && !r.met ? Math.round(r.cur + (r.cur - r.from) / days * ((jst(dc.due) - jst(r.at)) / 864e5)) : null;
+      return h('div.rule', null, h('div.row', null, h('span', null, r.m.label), r.met ? h('span.tag.good', null, '届いた') : r.cur === null ? h('span.tag.warn', null, '未入力') : h('span.sub', null, `あと${fmt(r.need - r.cur)}${r.m.unit}`)),
+        h('div.num', null, r.cur === null ? '—' : fmt(r.cur), h('small', null, `/ ${fmt(r.need)}${r.m.unit}`)),
+        h('div.bar', { role: 'img', 'aria-label': `目標まで ${Math.round(pct)}%` }, h('i' + (r.met ? '.full-ok' : ''), { style: `width:${pct}%` })),
+        h('p.sub', null, `${+r.from_date.slice(5, 7)}/${+r.from_date.slice(8)} は ${fmt(r.from)}${r.m.unit}から` + (r.at ? `・${stamp(r.at)} の数字（${r.how}）` : '')),
+        guess !== null ? h('p.sub', null, `このペースなら ${+dc.due.slice(5, 7)}/${+dc.due.slice(8)} に約${fmt(guess)}${r.m.unit}`) : null);
+    }),
+    h('div.now', null, h('p.sub', null, '今の数字のままなら'), h('b', null, j.known ? (j.text || '決まりを書いていません') : '数字が入っていないので、まだ分かりません')),
+    h('details', null, h('summary', null, '結果ごとにすること'), dc.outcomes.map(o => h('p', { style: 'margin-bottom:8px;font-size:15px' }, h('span.sub', null, o.when.map((w, i) => w === null ? '' : `${j.rules[i].m.label}が${fmt(j.rules[i].need)}${j.rules[i].m.unit}${w ? '以上' : 'に届かない'}`).filter(Boolean).join('、')), h('br'), o.text))),
+    j.rules.some(r => r.m.how === '手入力') ? h('details', { open: j.near && j.need.length > 0 }, h('summary', null, '今の数字を入れる'), j.rules.filter(r => r.m.how === '手入力').map(r => numberForm(r.metric, r.m))) : null,
+    h('details', null, h('summary', null, '決めたことを書く'), h('label', { for: box.id }, '決めたことと理由'), box, btn));
+}
+function spark(series) {
+  const v = series.slice(-20).map(s => s[1]);
+  if (v.length < 3) return null;
+  const lo = Math.min(...v), hi = Math.max(...v), W = 88, H = 30, s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS(s.namespaceURI, 'polyline');
+  s.setAttribute('viewBox', `0 0 ${W} ${H}`); s.setAttribute('width', W); s.setAttribute('height', H); s.setAttribute('aria-hidden', 'true');
+  p.setAttribute('points', v.map((n, i) => `${3 + i * (W - 6) / (v.length - 1)},${H - 4 - (hi === lo ? 11 : (n - lo) / (hi - lo) * (H - 8))}`).join(' '));
+  p.setAttribute('fill', 'none'); p.setAttribute('stroke', 'var(--main)'); p.setAttribute('stroke-width', '2'); p.setAttribute('stroke-linejoin', 'round');
+  s.append(p); return s;
+}
+function metricRow(id, m) {
+  const s = m.series, last = s[s.length - 1], prev = s[s.length - 2], diff = last && prev ? last[1] - prev[1] : null;
+  return h('div', null, h('div.row', null, h('div.grow', null, h('div.sub', null, m.label),
+    h('div.num', null, last ? fmt(last[1]) : '未入力', last ? h('small', null, m.unit) : null)), spark(s)),
+    h('p.sub', null, last ? `${stamp(last[0])}・${last[2]}` + (diff !== null ? `・前回（${+prev[0].slice(5, 7)}/${+prev[0].slice(8, 10)}）から ${diff > 0 ? '+' : diff < 0 ? '−' : '±'}${fmt(Math.abs(diff))}` : '') : `${m.how}・まだ一度も入っていません`),
+    m.how === '手入力' ? h('details', null, h('summary', null, '数字を入れる'), numberForm(id, m)) : m.link ? h('p.sub', null, link(m.link.url, m.link.title)) : null);
+}
+function xCard(d) {
+  const n = d.x.now, b = d.x.before, rest = n.top === null ? null : n.total - n.top;
+  const md = s => `${+s.slice(5, 7)}/${+s.slice(8)}`;
+  if (n.median === null) return h('p.card.sub', null, 'この7日の表示数はまだ読めていません');
+  return h('div.card', null, h('p.sub', null, `${md(n.from)}〜${md(n.to)} の投稿 ${n.n}本・自動${d.x_at ? `（${stamp(d.x_at)} 時点）` : ''}`),
+    h('div.rule', null, h('div.sub', null, '1本あたりの表示（真ん中の値）'), h('div.num', null, fmt(n.median), h('small', null, '回')), b.median !== null ? h('p.sub', null, `その前の7日は ${fmt(b.median)}回`) : null),
+    h('div.rule', null, h('div.sub', null, '合計から、一番伸びた1本を除いた分'), h('div.num', null, fmt(rest), h('small', null, '回')), b.top !== null ? h('p.sub', null, `その前の7日は ${fmt(b.total - b.top)}回`) : null),
+    h('div.rule', null, h('div.sub', null, `一番伸びた1本（${fmt(n.top)}回）`), h('div', { style: 'font-size:15px' }, n.top_title), link(n.top_url, '投稿を見る')));
+}
+function goalView(d) {
+  const open = d.decisions.filter(x => !x.result), past = d.decisions.filter(x => x.result).reverse(), ids = Object.keys(d.metrics).filter(i => !['x_median', 'x_week'].includes(i));
+  return [h('h2', { style: 'margin-top:8px' }, '決めること'), open.length ? open.map(x => decisionCard(d, x)) : h('p.card.sub', null, '決めることはありません'),
+    h('h2', null, 'Xの7日間'), xCard(d),
+    h('h2', null, '数字'), h('div.card.list', null, ids.map(i => metricRow(i, d.metrics[i]))),
+    past.length ? [h('h2', null, '決めたこと'), h('div.card.list', null, past.map(x => h('div', null, h('p.sub', null, stamp(x.result.at)), h('div', null, x.title), h('b', null, x.result.text))))] : null,
+    d.weekly ? h('details.card', { style: 'margin-top:24px' }, h('summary', null, `週次レビューの要約（${+d.weekly.date.slice(5, 7)}/${+d.weekly.date.slice(8)}）`), h('p.pre', null, d.weekly.summary)) : null];
+}
+function nextItems(d) {
+  return [...d.events.map(e => ({ ...e, kind: 'event' })), ...d.decisions.filter(x => !x.result).map(x => ({ id: x.id, date: x.due, title: `決める：${x.title}`, kind: 'decision' }))].sort((a, b) => a.date < b.date ? -1 : 1);
+}
+function planView(d) {
+  const items = nextItems(d), late = items.filter(x => x.date < todayText() && !x.done), rest = items.filter(x => !late.includes(x));
+  const row = x => {
+    const b = x.kind === 'event' && !x.draft ? h('button.soft', { on: submit(() => b, () => ({ type: 'event_done', event: x.id, done: !x.done }), x.done ? '戻しました' : '済みにしました') }, x.done ? '戻す' : '済み') : null;
+    return h('div', null, h('div.row', { style: 'align-items:flex-start' }, h('div.grow', null, h('p.sub', null, `${dayLabel(x.date)}　${x.done ? '' : left(daysTo(x.date)).replace('今日まで', '今日')}`), h('div' + (x.done ? '.done' : ''), null, x.title), x.note ? h('p.sub', null, x.note) : null),
+      x.kind === 'decision' ? h('button.soft', { on: () => { tab = 'goal'; render(); const e = $('d-' + x.id); if (e) e.scrollIntoView(); } }, '見る') : x.url ? link(x.url, '選ぶ', '.btn') : b));
+  };
+  const date = h('input', { type: 'date', id: 'ev-date', min: todayText() }), title = h('input', { type: 'text', id: 'ev-title', maxlength: '80', placeholder: '例：第3弾の配布を始める' });
+  const add = h('button.full', { on: submit(() => add, () => { if (!date.value) throw new Error('日付を選んでください'); if (!title.value.trim()) throw new Error('予定の名前を書いてください'); return { type: 'event_add', date: date.value, title: title.value.trim() }; }, '予定を足しました') }, '足す');
+  return [late.length ? [h('h2', { style: 'margin-top:8px' }, '日付がすぎたもの'), h('div.card.list', null, late.map(row))] : null,
+    h('h2', { style: 'margin-top:8px' }, 'これからの予定'), rest.length ? h('div.card.list', null, rest.map(row)) : h('p.card.sub', null, '予定はありません'),
+    h('details.card', null, h('summary', null, '予定を足す'), h('label', { for: 'ev-date' }, '日付'), date, h('label', { for: 'ev-title' }, '予定の名前'), title, add),
+    h('h2', null, '毎週・毎日の自動の仕事'), h('div.card.list', null, d.routines.map(r => h('div', null, h('div', null, r.title), h('p.sub', null, `${r.days} ${r.time}・次は${dayLabel(r.next)}`)))),
+    h('p.sub', { style: 'padding:0 4px' }, '自動の仕事の曜日や時刻を変えたいときは、Claude に頼んでください。')];
+}
+
+// ---- 端末をつなぐ ----
+function pairView(msg) {
+  $('title').textContent = '運営ノート'; $('nav').hidden = true; $('reload').hidden = true;
+  const inp = h('input', { type: 'text', id: 'code', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', placeholder: 'ABCDE-FGH23' });
+  const err = h('p', { role: 'alert', style: 'color:var(--bad);margin-top:8px' });
+  const btn = h('button.full', { on: async () => {
+    const code = inp.value.normalize('NFKC').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (code.length !== 10) { err.textContent = '番号は10文字です。'; return; }
+    btn.disabled = true; err.textContent = '';
+    try {
+      const base = await crypto.subtle.importKey('raw', enc.encode(code), 'PBKDF2', false, ['deriveBits']);
+      const dk = new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: enc.encode('unei-note-pair'), iterations: 100000 }, base, 512));
+      const r = await post({ a: 'claim', id: hex(dk.subarray(0, 32)) });
+      if (!r.ok) { err.textContent = '番号が違うか、期限（30分）が切れています。新しい番号を出してください。'; return; }
+      const wrapped = unb64(r.d);
+      if (!store.set('unei.key', b64(wrapped.map((x, i) => x ^ dk[32 + i])))) { err.textContent = 'この端末に保存できませんでした。プライベートブラウズを切ってください。'; return; }
+      keys = null; $('main').replaceChildren(h('p.card', null, 'つながりました。読み込んでいます…')); load(true);
+    } catch (e) { err.textContent = 'つながりませんでした。電波を確かめて、もう一度押してください。'; } finally { btn.disabled = false; }
+  } }, 'つなぐ');
+  const phone = /iPhone|iPad/.test(navigator.userAgent) && !navigator.standalone;
+  $('main').replaceChildren(...[msg ? h('div.state.bad', null, msg) : null,
+    phone ? h('div.card', null, h('h3', null, '先に、ホーム画面に置いてください'), h('p', null, 'Safari の共有ボタン（四角から上に矢印）を押し、「ホーム画面に追加」を選びます。できたアイコンから開いて、そこで番号を入れてください。')) : null,
+    h('div.card', null, h('h3', null, 'つなぐ番号を入れる'), h('p.sub', null, '番号は、Windows の運営ノートの「端末をつなぐ」に出ます。Claude に「つなぐ番号を送って」と頼むと LINE に届きます。'), h('label', { for: 'code' }, '番号（10文字）'), inp, err, btn)].filter(Boolean));
+}
+
+// ---- 始まり ----
+$('reload').addEventListener('click', () => load());
+document.addEventListener('visibilitychange', () => { if (!document.hidden) load(true); });
+setInterval(() => { if (!document.hidden) load(true); }, 5 * 60e3);
+(async () => {
+  if (!await openKeys()) return pairView();
+  const last = store.get('unei.last');
+  if (last) try { data = await unseal('D1', last); } catch (e) { /* 読めない控えは使わない */ }
+  render();
+  load(true);
+})();
+</script>
+</body>
+</html>
