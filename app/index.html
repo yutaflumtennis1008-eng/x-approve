@@ -242,7 +242,7 @@ function bellView(d) {
   return [h('div.card.list', { style: 'overflow:hidden' }, all.map(a => h('div' + (fresh.has(alertKey(a)) ? '.new' : ''), null, h('div.row', { style: 'align-items:flex-start' },
     h('div.grow', null, h('p.sub', null, stamp(a.at), fresh.has(alertKey(a)) ? ' ・新着' : ''), h('div' + (a.done ? '.sub' : ''), { style: 'font-weight:600' }, a.title), h('p.sub', null, a.body)),
     a.done ? h('span.tag', null, '済み') : link(a.url, '選ぶ', '.btn') || h('button.soft', { on: () => openTab(a.tab) }, '見る'))))),
-    h('p.sub', { style: 'padding:0 4px' }, '済んだものは7日で消えます。')];
+    h('p.sub', { style: 'padding:0 4px' }, '済んだものは2日で消えます。')];
 }
 
 // ---- アイコンの赤丸の数字（ホーム画面のアイコンから開いたときに使える。閉じているあいだも数を変えるには、iPhone の決まりで通知の許可が要る） ----
