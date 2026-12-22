@@ -396,7 +396,7 @@ function pairView(msg) {
 // ---- 始まり ----
 $('reload').addEventListener('click', () => load());
 document.addEventListener('visibilitychange', () => { if (!document.hidden) load(true); });
-setInterval(() => { if (!document.hidden) load(true); }, 5 * 60e3);
+setInterval(() => { if (!document.hidden) load(true); }, 60e3);
 (async () => {
   if (!await openKeys()) return pairView();
   const last = store.get('unei.last');
