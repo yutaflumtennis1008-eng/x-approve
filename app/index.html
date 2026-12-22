@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
 <meta name="format-detection" content="telephone=no">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self'; connect-src https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self'; connect-src https://script.google.com https://script.googleusercontent.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="運営ノート">
@@ -14,6 +14,7 @@
 <meta name="theme-color" content="#f3f6f8" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#12181c" media="(prefers-color-scheme: dark)">
 <title>運営ノート</title>
+<link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="icon-32.png">
 <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
 <!-- この画面には中身がない。中身は暗号文で届き、つないだ端末だけが持つ鍵で開く。 -->
@@ -166,6 +167,7 @@ async function load(quiet) {
     pending = [];
     for (const i of r.inputs) try { pending.push(await unseal('I1', i.d)); } catch (e) { /* ほかの鍵で書かれたもの */ }
     offline = '';
+    await pushCheck();
     if (!editing()) render();
     if (!quiet) toast('更新しました');
   } catch (e) {
@@ -208,6 +210,57 @@ function view() {
   return d;
 }
 
+// ---- 新着の通知（ホーム画面のアイコンから開いたときに使える） ----
+const standalone = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
+const canPush = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+let pushState = '';   // on・off・denied・no（この端末では使えない）・''（まだ分からない）
+const url64 = u => b64(new Uint8Array(u)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+async function pushSub() {
+  const reg = await navigator.serviceWorker.getRegistration('./');
+  return reg ? reg.pushManager.getSubscription() : null;
+}
+async function pushCheck() {
+  try {
+    if (!data || !data.push_key) pushState = '';
+    else if (!canPush) pushState = standalone ? 'no' : '';
+    else if (Notification.permission === 'denied') pushState = 'denied';
+    else { const s = await pushSub(); pushState = s && store.get('unei.push') === s.endpoint + ' ' + data.push_key ? 'on' : 'off'; }
+  } catch (e) { pushState = ''; }
+}
+async function pushOn() {
+  if (await Notification.requestPermission() !== 'granted') { await pushCheck(); render(); return; }
+  await navigator.serviceWorker.register('sw.js', { scope: './' });
+  const reg = await navigator.serviceWorker.ready;
+  const old = await reg.pushManager.getSubscription();
+  if (old && (!old.options.applicationServerKey || url64(old.options.applicationServerKey) !== data.push_key)) await old.unsubscribe();
+  const key = unb64(data.push_key.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - data.push_key.length % 4) % 4));
+  const s = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+  await send({ type: 'push', sub: s.toJSON() }, '10分以内に、確認の通知が届きます');
+  store.set('unei.push', s.endpoint + ' ' + data.push_key);
+}
+async function pushOff() {
+  const s = await pushSub();
+  if (s) { await send({ type: 'push', off: true, endpoint: s.endpoint }, '通知を止めました'); await s.unsubscribe(); }
+  store.set('unei.push', '');
+}
+function pushButton(cls, label, act) {
+  const btn = h('button' + cls, { on: async () => {
+    btn.disabled = true;
+    try { await act(); } catch (e) { toast('うまくいきませんでした。電波を確かめて、もう一度押してください。'); }
+    await pushCheck(); btn.disabled = false; render();
+  } }, label);
+  return btn;
+}
+function pushCard() {
+  if (pushState === 'off') return h('div.card', null, h('h3', null, '新着を通知で受け取る'), h('p.sub', null, '選ぶ案や決める日など、取り組むことが新しく出たら、この端末に知らせます。'), pushButton('.full', '通知を受け取る', pushOn));
+  return null;
+}
+function pushLine() {
+  const say = { denied: 'この端末の設定で止められています。「設定」の「通知」で「運営ノート」を開き、許可してください。', no: 'この端末では使えません。iPhone を新しい iOS（16.4 以上）にして、ホーム画面のアイコンを作り直してください。' }[pushState];
+  if (pushState === 'on') return h('div.row', { style: 'padding:6px 0' }, h('div.grow', null, '新着の通知を受け取っています'), pushButton('.soft', '止める', pushOff));
+  return say ? h('div', { style: 'padding:6px 0' }, h('div', null, '新着の通知'), h('p.sub', null, say)) : null;
+}
+
 // ---- 判断の計算（Windows 版の Judge と同じ決まり） ----
 function judge(d, dc) {
   const rules = dc.rules.map(r => {
@@ -232,6 +285,7 @@ function render() {
 }
 function drawNav(d) {
   const n = d.todo.reduce((s, t) => s + t.count, 0) + d.decisions.filter(x => !x.result && judge(d, x).near).length;
+  if (navigator.setAppBadge && pushState === 'on') navigator.setAppBadge(n).catch(() => {});
   const icon = p => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); const q = document.createElementNS(s.namespaceURI, 'path'); q.setAttribute('d', p); s.append(q); return s; };
   $('nav').replaceChildren(...[
     ['today', '今日', 'M4 12l5 5L20 6'],
@@ -274,6 +328,7 @@ function todayView(d) {
     bad.map(x => h('div.state.bad', null, h('div', null, h('b', null, `${x.title}：${x.text}`), x.fix))),
     !bad.length && !stale(d) ? h('div.state.good', null, `自動の仕組みは動いています（${stamp(d.made)} 時点）`) : null,
     cards.length ? [h('h2', null, '先生がすること'), cards] : h('div.card.rest', null, '今日はすることなし', h('p.sub', null, '選ぶ案も、近い判断もありません')),
+    pushCard(),
     h('h2', null, '今日の投稿'),
     d.made.slice(0, 10) !== today ? h('p.card.sub', null, '今日の分はまだ届いていません') :
     d.posts_today.length ? h('div.card.list', null, d.posts_today.map(p => h('div.row', { style: 'align-items:flex-start' }, h('span.time', null, p.time), h('div.grow', null, h('div.clip', { style: 'font-size:15px' }, p.text), h('p.sub', null, p.lane)),
@@ -281,7 +336,7 @@ function todayView(d) {
     h('h2', null, '次の予定'),
     next.length ? h('div.card.list', null, next.map(x => h('div', null, h('p.sub', null, `${dayLabel(x.date)}　${left(daysTo(x.date)).replace('今日まで', '今日')}`), h('div', null, x.title)))) : h('p.card.sub', null, '予定はありません'),
     h('details.card', { style: 'margin-top:24px' }, h('summary', null, '管理画面を開く'), d.links.map(l => h('div', { style: 'padding:9px 0' }, link(l.url, l.title)))),
-    h('details.card', null, h('summary', null, '動作のくわしい状態'), d.health.map(x => h('div.row', { style: 'padding:6px 0;align-items:flex-start' }, h('span.tag' + (x.ok ? '.good' : '.bad'), null, x.ok ? '正常' : '要確認'), h('div.grow', null, h('div', null, x.title), h('p.sub', null, x.text))))),
+    h('details.card', null, h('summary', null, '動作のくわしい状態と通知'), pushLine(), d.health.map(x => h('div.row', { style: 'padding:6px 0;align-items:flex-start' }, h('span.tag' + (x.ok ? '.good' : '.bad'), null, x.ok ? '正常' : '要確認'), h('div.grow', null, h('div', null, x.title), h('p.sub', null, x.text))))),
   ];
 }
 function numberForm(id, m) {
