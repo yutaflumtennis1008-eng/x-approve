@@ -208,6 +208,8 @@ function view() {
     if (p.type === 'event_done') { const e = d.events.find(x => x.id === p.event); if (e) e.done = p.done; }
     if (p.type === 'decide') { const x = d.decisions.find(y => y.id === p.decision); if (x) x.result = { at: p.at, text: p.text, values: {} }; }
   }
+  // 済みにした予定と決めた判断は、PC の更新を待たずにお知らせから消す
+  d.alerts = (d.alerts || []).filter(a => !a.done && !d.events.some(e => e.done && a.id.startsWith(`ev:${e.id}:`)) && !d.decisions.some(x => x.result && a.id.startsWith(`dec:${x.id}:`)));
   for (const m of Object.values(d.metrics)) m.series.sort((a, b) => a[0] < b[0] ? -1 : 1);
   d.events.sort((a, b) => a.date < b.date ? -1 : 1);
   d.decisions.sort((a, b) => a.due < b.due ? -1 : 1);
@@ -219,7 +221,7 @@ const alertKey = a => a.k;
 // 見たものを、閉じているあいだに数字を変える係（sw.js）にも渡す
 async function keepSeen() { try { if (pushState === 'on' || store.get('unei.push')) await (await caches.open('unei')).put('./seen', new Response(JSON.stringify([...seen()]))); } catch (e) { /* 数字が多めに出るだけ */ } }
 function seen() { try { return new Set(JSON.parse(store.get('unei.seen') || '[]')); } catch (e) { return new Set(); } }
-const unread = d => { const s = seen(); return (d.alerts || []).filter(a => !a.done && !s.has(alertKey(a))); };
+const unread = d => { const s = seen(); return (d.alerts || []).filter(a => !s.has(alertKey(a))); };
 function markSeen(list) {
   const s = seen(), all = new Set((data.alerts || []).map(alertKey));
   list.forEach(a => s.add(alertKey(a)));
@@ -240,9 +242,8 @@ function bellView(d) {
   const all = d.alerts || [];
   if (!all.length) return [h('div.card.rest', null, 'お知らせはありません', h('p.sub', null, '取り組むことが新しく出たら、ここに出ます'))];
   return [h('div.card.list', { style: 'overflow:hidden' }, all.map(a => h('div' + (fresh.has(alertKey(a)) ? '.new' : ''), null, h('div.row', { style: 'align-items:flex-start' },
-    h('div.grow', null, h('p.sub', null, stamp(a.at), fresh.has(alertKey(a)) ? ' ・新着' : ''), h('div' + (a.done ? '.sub' : ''), { style: 'font-weight:600' }, a.title), h('p.sub', null, a.body)),
-    a.done ? h('span.tag', null, '済み') : link(a.url, '選ぶ', '.btn') || h('button.soft', { on: () => openTab(a.tab) }, '見る'))))),
-    h('p.sub', { style: 'padding:0 4px' }, '済んだものは2日で消えます。')];
+    h('div.grow', null, h('p.sub', null, stamp(a.at), fresh.has(alertKey(a)) ? ' ・新着' : ''), h('div', { style: 'font-weight:600' }, a.title), h('p.sub', null, a.body)),
+    link(a.url, '選ぶ', '.btn') || h('button.soft', { on: () => openTab(a.tab) }, '見る')))))];
 }
 
 // ---- アイコンの赤丸の数字（ホーム画面のアイコンから開いたときに使える。閉じているあいだも数を変えるには、iPhone の決まりで通知の許可が要る） ----
