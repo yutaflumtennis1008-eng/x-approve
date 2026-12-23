@@ -13,7 +13,7 @@ self.addEventListener('push', e => {
   let d = {};
   try { d = e.data.json(); } catch (err) { /* 読めないときも、知らせだけは出す */ }
   e.waitUntil(Promise.all([
-    self.registration.showNotification(d.title || '運営ノート', { body: d.body || '新しく取り組むことがあります', icon: 'icon-180.png', silent: true }),
+    self.registration.showNotification(d.title || '運営ノート', { body: d.body || '新しく取り組むことがあります', icon: 'icon-b-180.png', silent: true }),
     badge(d.keys).catch(() => {})]));
 });
 self.addEventListener('notificationclick', e => {
