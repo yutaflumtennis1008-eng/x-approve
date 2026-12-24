@@ -69,6 +69,9 @@ details>summary::after{content:"＋";margin-left:auto}details[open]>summary::aft
 nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);display:flex;justify-content:center}
 nav button{flex:1;max-width:210px;background:none;color:var(--sub);border-radius:0;min-height:56px;flex-direction:column;font-size:13px;gap:2px;padding:6px}
 nav button[aria-current=page]{color:var(--main)}
+.chart{display:block;width:100%;height:auto;touch-action:pan-y;margin-top:8px}.chart text{font-size:11px;fill:var(--sub)}
+.sorts{display:flex;gap:8px;margin-bottom:10px}.sorts button{flex:1;padding:8px 4px;font-size:14px}
+.reacts{display:flex;flex-wrap:wrap;gap:2px 14px;font-size:13px;color:var(--sub);margin-top:4px}.reacts b{color:var(--text);font-variant-numeric:tabular-nums}
 nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .dot{display:inline-block;min-width:18px;height:18px;border-radius:9px;background:var(--bad);color:var(--card);font-size:12px;line-height:18px;text-align:center;padding:0 5px;position:absolute;margin:-6px 0 0 30px}
 .new{border-left:4px solid var(--bad);padding-left:12px!important}
@@ -92,7 +95,8 @@ const STALE_MIN = 45;      // これより古い中身は「更新が止まっ�
 const WEEK = ['日', '月', '火', '水', '木', '金', '土'];
 const $ = id => document.getElementById(id);
 let data = null, pending = [], tab = 'today', loading = false, offline = '', fresh = new Set();
-const TABS = ['today', 'goal', 'plan', 'bell'];
+const TABS = ['today', 'goal', 'posts', 'plan', 'bell'];
+let postSort = 'date', postShow = 20;
 
 // ---- 部品 ----
 function h(tag, attrs, ...kids) {
@@ -316,8 +320,8 @@ function judge(d, dc) {
 function render() {
   if (!data) { $('main').replaceChildren(h('p.card', null, offline ? 'つながりませんでした。電波を確かめて「更新」を押してください。' : '読み込んでいます…')); return; }
   const d = view(), y = scrollY;
-  $('title').textContent = { today: '今日', goal: '目標', plan: '予定', bell: 'お知らせ' }[tab];
-  $('main').replaceChildren(...freshness(d), ...{ today: todayView, goal: goalView, plan: planView, bell: bellView }[tab](d).flat(9).filter(Boolean));
+  $('title').textContent = { today: '今日', goal: '目標', posts: 'Xの反響', plan: '予定', bell: 'お知らせ' }[tab];
+  $('main').replaceChildren(...freshness(d), ...{ today: todayView, goal: goalView, posts: postsView, plan: planView, bell: bellView }[tab](d).flat(9).filter(Boolean));
   drawNav(d);
   scrollTo(0, y);
 }
@@ -328,6 +332,7 @@ function drawNav(d) {
   $('nav').replaceChildren(...[
     ['today', '今日', 'M4 12l5 5L20 6'],
     ['goal', '目標', 'M5 21V4m0 0h13l-3 4 3 4H5'],
+    ['posts', '反響', 'M5 20v-6M12 20V9M19 20V4'],
     ['plan', '予定', 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4'],
     ['bell', 'お知らせ', 'M18 9a6 6 0 1 0-12 0c0 6-2.5 7-2.5 7h17S18 15 18 9M10 20a2.2 2.2 0 0 0 4 0']].map(([id, name, p]) =>
     h('button', { 'aria-current': tab === id ? 'page' : null, on: () => openTab(id) },
@@ -435,10 +440,53 @@ function xCard(d) {
     h('div.rule', null, h('div.sub', null, '合計から、一番伸びた1本を除いた分'), h('div.num', null, fmt(rest), h('small', null, '回')), b.top !== null ? h('p.sub', null, `その前の7日は ${fmt(b.total - b.top)}回`) : null),
     h('div.rule', null, h('div.sub', null, `一番伸びた1本（${fmt(n.top)}回）`), h('div', { style: 'font-size:15px' }, n.top_title), link(n.top_url, '投稿を見る')));
 }
+// フォロワーの推移：横は日付の間隔どおり。指かマウスで触れた日の数字を下に出す
+function followerChart(s) {
+  if (s.length < 3) return null;
+  const md = t => `${+t.slice(5, 7)}/${+t.slice(8, 10)}`, W = 340, H = 140, L = 40, R = 12, T = 10, B = 22, NS = 'http://www.w3.org/2000/svg';
+  const v = s.map(x => x[1]), t = s.map(x => +jst(x[0])), lo = Math.min(...v), hi = Math.max(...v), raw = Math.max(1, (hi - lo) / 3), p10 = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 5, 10].map(k => k * p10).find(k => k >= raw), a = Math.floor(lo / step) * step, b = Math.max(a + step, Math.ceil(hi / step) * step);
+  const X = i => L + (t[i] - t[0]) / (t[t.length - 1] - t[0] || 1) * (W - L - R), Y = n => H - B - (n - a) / (b - a) * (H - T - B);
+  const el = (tag, at, txt) => { const e = document.createElementNS(NS, tag); for (const [k, x] of Object.entries(at)) e.setAttribute(k, x); if (txt) e.textContent = txt; svg.append(e); return e; };
+  const svg = document.createElementNS(NS, 'svg'), note = h('p.sub', { 'aria-live': 'polite' }, 'グラフに触れると、その日の人数が出ます');
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('class', 'chart'); svg.setAttribute('role', 'img');
+  svg.setAttribute('aria-label', `フォロワーの推移。${md(s[0][0])}の${fmt(v[0])}人から、${md(s[s.length - 1][0])}の${fmt(v[v.length - 1])}人まで`);
+  for (let n = a; n <= b; n += step) { el('line', { x1: L, x2: W - R, y1: Y(n), y2: Y(n), stroke: 'var(--line)' }); el('text', { x: L - 6, y: Y(n) + 4, 'text-anchor': 'end' }, fmt(n)); }
+  el('text', { x: L, y: H - 5 }, md(s[0][0])); el('text', { x: W - R, y: H - 5, 'text-anchor': 'end' }, md(s[s.length - 1][0]));
+  el('polyline', { points: v.map((n, i) => `${X(i)},${Y(n)}`).join(' '), fill: 'none', stroke: 'var(--main)', 'stroke-width': 2, 'stroke-linejoin': 'round' });
+  const dot = el('circle', { r: 4.5, cx: X(v.length - 1), cy: Y(v[v.length - 1]), fill: 'var(--main)', stroke: 'var(--card)', 'stroke-width': 2 });
+  const pick = e => {
+    const r = svg.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * W; let i = 0;
+    t.forEach((_, j) => { if (Math.abs(X(j) - x) < Math.abs(X(i) - x)) i = j; });
+    dot.setAttribute('cx', X(i)); dot.setAttribute('cy', Y(v[i])); note.textContent = `${stamp(s[i][0])}　${fmt(v[i])}人`;
+  };
+  svg.addEventListener('pointerdown', pick); svg.addEventListener('pointermove', pick);
+  return [svg, note];
+}
+function postsView(d) {
+  const f = d.metrics.x_followers.series, last = f[f.length - 1], sign = n => (n > 0 ? '+' : n < 0 ? '−' : '±') + fmt(Math.abs(n));
+  const md = t => `${+t.slice(5, 7)}/${+t.slice(8, 10)}`;
+  const rows = postSort === 'date' ? d.posts : [...d.posts].sort((a, b) => (b[postSort] ?? -1) - (a[postSort] ?? -1));
+  const react = p => {
+    const x = [['表示', p.imp], ['いいね', p.likes], ['リポスト', p.rt], ['返信', p.replies], ['保存', p.bm]].filter(y => y[1] != null);
+    return x.length ? h('div.reacts', null, x.map(([n, c]) => h('span', null, n + ' ', h('b', null, fmt(c))))) : h('p.sub', null, '反響の数字は、まだ読めていません');
+  };
+  return [h('h2', { style: 'margin-top:8px' }, 'フォロワー'),
+    last ? h('div.card', null, h('div.num', null, fmt(last[1]), h('small', null, '人')), h('p.sub', null, `${stamp(last[0])} 時点`),
+      (d.followers || []).length ? h('p', { style: 'margin-top:4px' }, d.followers.map(x => `${md(x.at)}から ${sign(x.diff)}人`).join('　')) : null, followerChart(f),
+      h('details', null, h('summary', null, '日ごとの記録'), [...f].reverse().map(x => h('div.row', null, h('span.sub', null, stamp(x[0])), h('span', null, fmt(x[1]) + '人'))))) : h('p.card.sub', null, 'まだ読めていません'),
+    h('h2', null, 'この7日の投稿'), xCard(d),
+    h('h2', null, 'ツイートごとの反響'),
+    h('div.sorts', null, [['date', '新しい順'], ['imp', '表示順'], ['likes', 'いいね順']].map(([id, name]) =>
+      h(postSort === id ? 'button' : 'button.soft', { 'aria-pressed': String(postSort === id), on: () => { postSort = id; postShow = 20; render(); } }, name))),
+    h('div.card.list', null, rows.slice(0, postShow).map(p => h('div', null, h('div.row', { style: 'align-items:flex-start' },
+      h('div.grow', null, h('p.sub', null, [md(p.date), p.kind, p.organ].filter(Boolean).join('・')), h('div.clip', { style: 'font-size:15px' }, p.title)), link(p.url, '見る')), react(p)))),
+    rows.length > postShow ? h('button.soft.full', { on: () => { postShow += 30; render(); } }, `もっと見る（あと${rows.length - postShow}本）`) : null,
+    h('p.sub', { style: 'padding:8px 4px' }, `1日1回、朝7時ごろに自動で読みます${d.x_at ? `（今の数字は ${stamp(d.x_at)} 時点）` : ''}。古い投稿は、表示といいねだけのことがあります。`)];
+}
 function goalView(d) {
   const open = d.decisions.filter(x => !x.result), past = d.decisions.filter(x => x.result).reverse(), ids = Object.keys(d.metrics).filter(i => !['x_median', 'x_week'].includes(i));
   return [h('h2', { style: 'margin-top:8px' }, '決めること'), open.length ? open.map(x => decisionCard(d, x)) : h('p.card.sub', null, '決めることはありません'),
-    h('h2', null, 'Xの7日間'), xCard(d),
     h('h2', null, '数字'), h('div.card.list', null, ids.map(i => metricRow(i, d.metrics[i]))),
     past.length ? [h('h2', null, '決めたこと'), h('div.card.list', null, past.map(x => h('div', null, h('p.sub', null, stamp(x.result.at)), h('div', null, x.title), h('b', null, x.result.text))))] : null,
     d.weekly ? h('details.card', { style: 'margin-top:24px' }, h('summary', null, `週次レビューの要約（${+d.weekly.date.slice(5, 7)}/${+d.weekly.date.slice(8)}）`), h('p.pre', null, d.weekly.summary)) : null];
