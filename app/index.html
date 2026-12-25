@@ -373,6 +373,7 @@ function todayView(d) {
     !bad.length && !stale(d) ? h('div.state.good', null, `自動の仕組みは動いています（${stamp(d.made)} 時点）`) : null,
     cards.length ? [h('h2', null, '先生がすること'), cards] : h('div.card.rest', null, '今日はすることなし', h('p.sub', null, '選ぶ案も、近い判断もありません')),
     pushCard(),
+    d.amazon ? [h('h2', null, 'Amazonの数字'), amazonCard(d)] : null,
     h('h2', null, '今日の投稿'),
     d.made.slice(0, 10) !== today ? h('p.card.sub', null, '今日の分はまだ届いていません') :
     d.posts_today.length ? h('div.card.list', null, d.posts_today.map(p => h('div.row', { style: 'align-items:flex-start' }, h('span.time', null, p.time), h('div.grow', null, h('div.clip', { style: 'font-size:15px' }, p.text), h('p.sub', null, p.lane)),
@@ -382,6 +383,17 @@ function todayView(d) {
     h('details.card', { style: 'margin-top:24px' }, h('summary', null, '管理画面を開く'), d.links.map(l => h('div', { style: 'padding:9px 0' }, link(l.url, l.title)))),
     h('details.card', null, h('summary', null, '動作のくわしい状態と、アイコンの数字'), pushLine(), d.health.map(x => h('div.row', { style: 'padding:6px 0;align-items:flex-start' }, h('span.tag' + (x.ok ? '.good' : '.bad'), null, x.ok ? '正常' : '要確認'), h('div.grow', null, h('div', null, x.title), h('p.sub', null, x.text))))),
   ];
+}
+// Amazon は読むたびに先生のログインが要るので、押したときだけノートPCが読みに行く
+function amazonCard(d) {
+  if (!d.amazon) return null;
+  const m = d.metrics.amazon_sales, last = m.series[m.series.length - 1], sent = pending.some(p => p.type === 'amazon'), st = sent ? 'sent' : d.amazon.state;
+  const busy = ['sent', 'reading', 'login'].includes(st);
+  const btn = h('button', { disabled: busy, on: submit(() => btn, () => ({ type: 'amazon' }), 'ノートPCに頼みました') }, busy ? '取っています' : '数字を取る');
+  const say = { sent: 'ノートPCに頼みました。10分以内に読み始めます。確認が要るときは、ノートPCの画面に Amazon の画面が出ます。', reading: 'ノートPCで読んでいます。1〜2分で終わります。', login: d.amazon.text, fail: d.amazon.text }[st];
+  return h('div.card', null, h('div.row', null, h('div.grow', null, h('p.sub', null, m.label), h('div.num', null, last ? fmt(last[1]) : '—', h('small', null, m.unit)), last ? h('p.sub', null, `${stamp(last[0])}・${last[2]}`) : null), btn),
+    say ? h('p', { role: 'status', style: `margin-top:8px;font-size:15px${st === 'fail' ? ';color:var(--bad)' : ''}` }, say) : null,
+    h('details', null, h('summary', null, 'スマホなどで見て、自分で入れる'), numberForm('amazon_sales', m)));
 }
 function numberForm(id, m) {
   const last = m.series[m.series.length - 1];
