@@ -185,13 +185,13 @@ async function load(quiet) {
 }
 const editing = () => [...document.querySelectorAll('#main input,#main textarea')].some(e => e.value !== e.defaultValue || e === document.activeElement);
 
-async function send(inp, msg) {
+async function send(inp, msg, quiet) {
   await openKeys();
   const full = { id: hex(crypto.getRandomValues(new Uint8Array(8))), at: nowText(), ...inp };
   const r = await post({ a: 'input', t: keys.token, d: await seal('I1', full) });
   if (!r.ok) throw new Error(r.error);
   pending.push(full);
-  render();
+  if (!quiet || !editing()) render();
   toast(msg);
 }
 function submit(btn, make, msg) {
@@ -201,6 +201,14 @@ function submit(btn, make, msg) {
     btn().disabled = true;
     try { await send(inp, msg); } catch (e) { toast('送れませんでした。電波のよい所でもう一度押してください。'); btn().disabled = false; }
   };
+}
+
+// 「更新」：今の内容を読み直し、X・note・LINE・Amazon の数字の取り直しもノートPCに頼む
+const readState = d => pending.some(p => p.type === 'read') ? 'sent' : (d.read || {}).state;
+async function refreshAll() {
+  await load();
+  if (offline || !keys || !data || !data.read || ['sent', 'reading'].includes(readState(data))) return;
+  try { await send({ type: 'read' }, '数字の取り直しも頼みました', true); } catch (e) { toast('数字の取り直しを頼めませんでした。もう一度押してください。'); }
 }
 
 // PC がまだ受け取っていない書き込みを重ねて見せる
@@ -342,6 +350,8 @@ function drawNav(d) {
 function freshness(d) {
   const out = [], min = Math.round((Date.now() - jst(d.made)) / 6e4);
   if (offline) out.push(h('div.state.bad', null, offline));
+  const rs = readState(d), say = { sent: 'ノートPCに、数字の取り直しを頼みました。10分以内に始まり、終わると自動で変わります。', reading: 'ノートPCで、数字を取り直しています。2〜3分かかります。', fail: (d.read || {}).text, done: `${(d.read || {}).text}（${d.read && d.read.at ? stamp(d.read.at) : ''}）` }[rs];
+  if (say) out.push(h('p.card.sub', { role: 'status' }, say));
   if (min > STALE_MIN) out.push(h('div.state.bad', null, h('div', null, h('b', null, `${min < 120 ? min + '分' : min < 2880 ? Math.round(min / 60) + '時間' : Math.round(min / 1440) + '日'}前から更新がありません（最後は ${stamp(d.made)}）`), 'ノートPCの電源とインターネットを確かめてください。下の内容は、そのときのものです。')));
   return out;
 }
@@ -494,7 +504,7 @@ function postsView(d) {
     h('div.card.list', null, rows.slice(0, postShow).map(p => h('div', null, h('div.row', { style: 'align-items:flex-start' },
       h('div.grow', null, h('p.sub', null, [md(p.date), p.kind, p.organ].filter(Boolean).join('・')), h('div.clip', { style: 'font-size:15px' }, p.title)), link(p.url, '見る')), react(p)))),
     rows.length > postShow ? h('button.soft.full', { on: () => { postShow += 30; render(); } }, `もっと見る（あと${rows.length - postShow}本）`) : null,
-    h('p.sub', { style: 'padding:8px 4px' }, `1日1回、朝7時ごろに自動で読みます${d.x_at ? `（今の数字は ${stamp(d.x_at)} 時点）` : ''}。古い投稿は、表示といいねだけのことがあります。`)];
+    h('p.sub', { style: 'padding:8px 4px' }, `毎朝7時ごろと、「更新」を押したときに読みます${d.x_at ? `（今の数字は ${stamp(d.x_at)} 時点）` : ''}。古い投稿は、表示といいねだけのことがあります。`)];
 }
 function goalView(d) {
   const open = d.decisions.filter(x => !x.result), past = d.decisions.filter(x => x.result).reverse(), ids = Object.keys(d.metrics).filter(i => !['x_median', 'x_week'].includes(i));
@@ -562,7 +572,7 @@ document.addEventListener('touchend', e => {
 }, { passive: true });
 
 // ---- 始まり ----
-$('reload').addEventListener('click', () => load());
+$('reload').addEventListener('click', refreshAll);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) load(true); });
 setInterval(() => { if (!document.hidden) load(true); }, 60e3);
 (async () => {
