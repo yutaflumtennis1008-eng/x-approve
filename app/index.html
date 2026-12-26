@@ -220,6 +220,10 @@ function view() {
     if (p.type === 'event_done') { const e = d.events.find(x => x.id === p.event); if (e) e.done = p.done; }
     if (p.type === 'decide') { const x = d.decisions.find(y => y.id === p.decision); if (x) x.result = { at: p.at, text: p.text, values: {} }; }
   }
+  // 「確認した」投稿の失敗も同じ
+  const okd = new Set(pending.filter(p => p.type === 'failed_ok').flatMap(p => p.recs));
+  d.todo = d.todo.map(t => t.failed ? { ...t, items: t.items.filter(i => !okd.has(i.rec)) } : t).filter(t => !t.failed || t.items.length);
+  d.alerts = (d.alerts || []).filter(a => !(a.failed && a.failed.every(k => okd.has(k))));
   // 済みにした予定と決めた判断は、PC の更新を待たずにお知らせから消す
   d.alerts = (d.alerts || []).filter(a => !a.done && !d.events.some(e => e.done && a.id.startsWith(`ev:${e.id}:`)) && !d.decisions.some(x => x.result && a.id.startsWith(`dec:${x.id}:`)));
   for (const m of Object.values(d.metrics)) m.series.sort((a, b) => a[0] < b[0] ? -1 : 1);
@@ -255,7 +259,7 @@ function bellView(d) {
   if (!all.length) return [h('div.card.rest', null, 'お知らせはありません', h('p.sub', null, '取り組むことが新しく出たら、ここに出ます'))];
   return [h('div.card.list', { style: 'overflow:hidden' }, all.map(a => h('div' + (fresh.has(alertKey(a)) ? '.new' : ''), null, h('div.row', { style: 'align-items:flex-start' },
     h('div.grow', null, h('p.sub', null, stamp(a.at), fresh.has(alertKey(a)) ? ' ・新着' : ''), h('div', { style: 'font-weight:600' }, a.title), h('p.sub', null, a.body)),
-    link(a.url, '選ぶ', '.btn') || h('button.soft', { on: () => openTab(a.tab) }, '見る')))))];
+    a.failed ? failedOk(a.failed) : link(a.url, '選ぶ', '.btn') || h('button.soft', { on: () => openTab(a.tab) }, '見る')))))];
 }
 
 // ---- アイコンの赤丸の数字（ホーム画面のアイコンから開いたときに使える。閉じているあいだも数を変えるには、iPhone の決まりで通知の許可が要る） ----
@@ -357,14 +361,31 @@ function freshness(d) {
 }
 const stale = d => Date.now() - jst(d.made) > STALE_MIN * 6e4;
 
+function failedOk(recs) {
+  const btn = h('button.soft', { on: submit(() => btn, () => ({ type: 'failed_ok', recs }), '消しました。「今日」の下の「過去の失敗」に7日残ります') }, '確認した');
+  return btn;
+}
+function failedCard(d) {
+  const bad = d.todo.filter(t => t.failed && t.items.every(i => i.rec)), n = bad.reduce((s, t) => s + t.items.length, 0);
+  return n ? h('div.card', null, h('h3', null, `投稿できなかった案（${n}件）`), bad.map(t => t.items.map(i => h('div.rule', null,
+    h('div.row', { style: 'align-items:flex-start' }, h('div.grow', null, h('p.sub', null, `${t.title.replace('投稿できなかった', '')} ${i.id}`), h('div.clip', { style: 'font-size:15px' }, i.title)), failedOk([i.rec])),
+    h('p', { style: 'margin-top:6px;font-size:15px' }, `理由：${i.why}`), h('p.sub', null, `何もしなくても、${dayLabel(t.until)}を過ぎると消えます`))))) : null;
+}
+function pastFailed(d) {
+  const p = d.failed_past || [];
+  return p.length ? h('details.card', null, h('summary', null, `過去の失敗（この7日・${p.length}件）`), p.map(x => h('div.rule', null,
+    h('div.row', { style: 'align-items:flex-start' }, h('div.grow', null, h('p.sub', null, `${stamp(x.at)}・${x.lane} ${x.id}`), h('b', null, x.end)), link(x.url, '見る')), h('div.clip', { style: 'font-size:15px' }, x.title), h('p.sub', null, `理由：${x.why}`)))) : null;
+}
 function todoCards(d) {
-  const out = [];
-  if (d.todo.length) {
-    const n = d.todo.reduce((s, t) => s + t.count, 0);
+  const out = [], todo = d.todo.filter(t => !t.failed || !t.items.every(i => i.rec));
+  if (todo.length) {
+    const n = todo.reduce((s, t) => s + t.count, 0);
     out.push(h('div.card', null, h('h3', null, `投稿案・返信案を選ぶ（${n}件）`),
-      d.todo.map(t => h('div.rule', null, h('div.row', null, h('div.grow', null, h('div', null, `${t.title} ${t.count}件`), h('p.sub', null, `受付は${dayLabel(t.until)}まで`)), link(t.url, '選ぶ', '.btn')),
+      todo.map(t => h('div.rule', null, h('div.row', null, h('div.grow', null, h('div', null, `${t.title} ${t.count}件`), h('p.sub', null, `受付は${dayLabel(t.until)}まで`)), link(t.url, '選ぶ', '.btn')),
         h('details', null, h('summary', null, '中身を見る'), t.items.map(i => h('p.sub', { style: 'margin-bottom:6px' }, `${i.id}　${i.text}`)))))));
   }
+  const bad = failedCard(d);
+  if (bad) out.push(bad);
   for (const dc of d.decisions) {
     if (dc.result) continue;
     const j = judge(d, dc);
@@ -391,6 +412,7 @@ function todayView(d) {
     h('h2', null, '次の予定'),
     next.length ? h('div.card.list', null, next.map(x => h('div', null, h('p.sub', null, `${dayLabel(x.date)}　${left(daysTo(x.date)).replace('今日まで', '今日')}`), h('div', null, x.title)))) : h('p.card.sub', null, '予定はありません'),
     h('details.card', { style: 'margin-top:24px' }, h('summary', null, '管理画面を開く'), d.links.map(l => h('div', { style: 'padding:9px 0' }, link(l.url, l.title)))),
+    pastFailed(d),
     h('details.card', null, h('summary', null, '動作のくわしい状態と、アイコンの数字'), pushLine(), d.health.map(x => h('div.row', { style: 'padding:6px 0;align-items:flex-start' }, h('span.tag' + (x.ok ? '.good' : '.bad'), null, x.ok ? '正常' : '要確認'), h('div.grow', null, h('div', null, x.title), h('p.sub', null, x.text))))),
   ];
 }
