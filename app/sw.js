@@ -1,4 +1,4 @@
-// 運営ノートのアイコンの赤丸の数字を、アプリを閉じているあいだに変える係。iPhone の決まりで、短い知らせも必ず出す。
+// Xカルテのアイコンの赤丸の数字を、アプリを閉じているあいだに変える係。iPhone の決まりで、短い知らせも必ず出す。
 // 知らせの文は、この端末だけが開ける形で届く。
 'use strict';
 self.addEventListener('install', () => self.skipWaiting());
@@ -13,7 +13,7 @@ self.addEventListener('push', e => {
   let d = {};
   try { d = e.data.json(); } catch (err) { /* 読めないときも、知らせだけは出す */ }
   e.waitUntil(Promise.all([
-    self.registration.showNotification(d.title || '運営ノート', { body: d.body || '新しく取り組むことがあります', icon: 'icon-b-180.png', silent: true }),
+    self.registration.showNotification(d.title || 'Xカルテ', { body: d.body || '新しく取り組むことがあります', icon: 'icon-b-180.png', silent: true }),
     badge(d.keys).catch(() => {})]));
 });
 self.addEventListener('notificationclick', e => {

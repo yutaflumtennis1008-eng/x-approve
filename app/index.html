@@ -9,18 +9,18 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self'; connect-src https://script.google.com https://script.googleusercontent.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="運営ノート">
+<meta name="apple-mobile-web-app-title" content="Xカルテ">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#f3f6f8" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#12181c" media="(prefers-color-scheme: dark)">
-<title>運営ノート</title>
+<title>Xカルテ</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="icon-b-32.png">
 <link rel="apple-touch-icon" sizes="180x180" href="icon-b-180.png">
 <!-- この画面には中身がない。中身は暗号文で届き、つないだ端末だけが持つ鍵で開く。 -->
 <style>
-:root{--bg:#f3f6f8;--card:#fff;--text:#1d2529;--sub:#5d6b73;--line:#dfe6ea;--main:#1f6f8b;--on:#fff;--soft:#e4eff3;--ok:#2e7d32;--okbg:#e6f4e8;--bad:#b3261e;--badbg:#fdecea;--warn:#8a5300;--warnbg:#fff3dc}
-@media (prefers-color-scheme:dark){:root{--bg:#12181c;--card:#1c252a;--text:#e8eef1;--sub:#9fb0b9;--line:#2f3b42;--main:#6cc0da;--on:#0d2028;--soft:#20343c;--ok:#8fd694;--okbg:#1b3020;--bad:#ff9d94;--badbg:#3a1f1d;--warn:#f3c67a;--warnbg:#372a14}}
+:root{--bg:#f3f6f8;--card:#fff;--text:#1d2529;--sub:#5d6b73;--line:#dfe6ea;--main:#1f6f8b;--on:#fff;--soft:#e4eff3;--ok:#2e7d32;--okbg:#e6f4e8;--bad:#b3261e;--badbg:#fdecea;--warn:#8a5300;--warnbg:#fff3dc;--late:#b84a00}
+@media (prefers-color-scheme:dark){:root{--bg:#12181c;--card:#1c252a;--text:#e8eef1;--sub:#9fb0b9;--line:#2f3b42;--main:#6cc0da;--on:#0d2028;--soft:#20343c;--ok:#8fd694;--okbg:#1b3020;--bad:#ff9d94;--badbg:#3a1f1d;--warn:#f3c67a;--warnbg:#372a14;--late:#ffab5e}}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html{-webkit-text-size-adjust:100%;overscroll-behavior-x:none}
@@ -31,7 +31,7 @@ h1{font-size:24px;margin:0}
 h2{font-size:15px;margin:24px 2px 8px;color:var(--sub);font-weight:600}
 h3{font-size:17px;margin:0 0 4px;line-height:1.45}
 p{margin:0}
-.sub{font-size:13px;color:var(--sub)}
+.sub{font-size:13px;color:var(--sub)}.sub.late{color:var(--late);font-weight:600}
 .card{background:var(--card);border-radius:14px;padding:14px 16px;margin-bottom:10px;border:1px solid var(--line)}
 .state{display:flex;gap:10px;align-items:flex-start;border-radius:14px;padding:12px 14px;margin-bottom:10px;font-size:15px}
 .state b{display:block}
@@ -69,7 +69,8 @@ details>summary::after{content:"＋";margin-left:auto}details[open]>summary::aft
 nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);display:flex;justify-content:center}
 nav button{flex:1;max-width:210px;background:none;color:var(--sub);border-radius:0;min-height:56px;flex-direction:column;font-size:13px;gap:2px;padding:6px}
 nav button[aria-current=page]{color:var(--main)}
-.chart{display:block;width:100%;height:auto;touch-action:pan-y;margin-top:8px}.chart text{font-size:11px;fill:var(--sub)}
+.chart{display:block;width:100%;height:auto;touch-action:pan-y;margin-top:8px}.chart text{font-size:11px;fill:var(--sub)}.chart .val{fill:var(--text);font-weight:600;paint-order:stroke;stroke:var(--card);stroke-width:3px}
+.days{display:grid;grid-template-columns:auto 1fr auto;gap:6px 16px;align-items:baseline;font-variant-numeric:tabular-nums;padding-bottom:6px}.days b{text-align:right;font-weight:600}.days span:nth-child(3n){min-width:44px;text-align:right}
 .sorts{display:flex;gap:8px;margin-bottom:10px}.sorts button{flex:1;padding:8px 4px;font-size:14px}
 .reacts{display:flex;flex-wrap:wrap;gap:2px 14px;font-size:13px;color:var(--sub);margin-top:4px}.reacts b{color:var(--text);font-variant-numeric:tabular-nums}
 nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
@@ -84,7 +85,7 @@ nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;st
 </style>
 </head>
 <body>
-<header><h1 id="title">運営ノート</h1><button class="soft" id="reload" hidden>更新</button></header>
+<header><h1 id="title">Xカルテ</h1><button class="soft" id="reload" hidden>更新</button></header>
 <main id="main"></main>
 <nav id="nav" hidden></nav>
 <div id="toast" role="status"></div>
@@ -310,8 +311,8 @@ function pushCard() {
   return null;
 }
 function pushLine() {
-  const say = { denied: '通知が、この端末の設定で止められています。「設定」の「通知」で「運営ノート」を開き、許可してください。', no: 'この端末では使えません。iPhone を新しい iOS（16.4 以上）にして、ホーム画面のアイコンを作り直してください。' }[pushState];
-  if (pushState === 'on') return h('div.row', { style: 'padding:6px 0' }, h('div.grow', null, 'アイコンに新着の数を出しています', h('p.sub', null, '知らせは出さず数字だけにするには、iPhone の「設定」の「通知」で「運営ノート」を開き、「バッジ」だけを残してください。')), pushButton('.soft', '止める', pushOff));
+  const say = { denied: '通知が、この端末の設定で止められています。「設定」の「通知」で「Xカルテ」（アイコンを作り直していなければ「運営ノート」）を開き、許可してください。', no: 'この端末では使えません。iPhone を新しい iOS（16.4 以上）にして、ホーム画面のアイコンを作り直してください。' }[pushState];
+  if (pushState === 'on') return h('div.row', { style: 'padding:6px 0' }, h('div.grow', null, 'アイコンに新着の数を出しています', h('p.sub', null, '知らせは出さず数字だけにするには、iPhone の「設定」の「通知」で「Xカルテ」（アイコンを作り直していなければ「運営ノート」）を開き、「バッジ」だけを残してください。')), pushButton('.soft', '止める', pushOff));
   return say ? h('div', { style: 'padding:6px 0' }, h('div', null, 'アイコンの新着の数'), h('p.sub', null, say)) : null;
 }
 
@@ -319,7 +320,7 @@ function pushLine() {
 function judge(d, dc) {
   const rules = dc.rules.map(r => {
     const m = d.metrics[r.metric], last = m.series[m.series.length - 1];
-    return { ...r, m, cur: last ? last[1] : null, at: last ? last[0] : '', how: last ? last[2] : m.how, met: last ? last[1] >= r.need : null };
+    return { ...r, m, last, cur: last ? last[1] : null, at: last ? last[0] : '', how: last ? last[2] : m.how, met: last ? last[1] >= r.need : null };
   });
   const known = rules.every(r => r.met !== null);
   const hit = known && dc.outcomes.find(o => o.when.every((w, i) => w === null || w === rules[i].met));
@@ -423,7 +424,7 @@ function amazonCard(d) {
   const busy = ['sent', 'reading', 'login'].includes(st);
   const btn = h('button', { disabled: busy, on: submit(() => btn, () => ({ type: 'amazon' }), 'ノートPCに頼みました') }, busy ? '取っています' : '数字を取る');
   const say = { sent: 'ノートPCに頼みました。10分以内に読み始めます。確認が要るときは、ノートPCの画面に Amazon の画面が出ます。', reading: 'ノートPCで読んでいます。1〜2分で終わります。', login: d.amazon.text, fail: d.amazon.text }[st];
-  return h('div.card', null, h('div.row', null, h('div.grow', null, h('p.sub', null, m.label), h('div.num', null, last ? fmt(last[1]) : '—', h('small', null, m.unit)), last ? h('p.sub', null, `${stamp(last[0])}・${last[2]}`) : null), btn),
+  return h('div.card', null, h('div.row', null, h('div.grow', null, h('p.sub', null, m.label), h('div.num', null, last ? fmt(last[1]) : '—', h('small', null, m.unit)), last ? when('amazon_sales', last) : null), btn),
     say ? h('p', { role: 'status', style: `margin-top:8px;font-size:15px${st === 'fail' ? ';color:var(--bad)' : ''}` }, say) : null,
     h('details', null, h('summary', null, 'スマホなどで見て、自分で入れる'), numberForm('amazon_sales', m)));
 }
@@ -449,9 +450,9 @@ function decisionCard(d, dc) {
       const days = r.at ? (jst(r.at) - jst(r.from_date)) / 864e5 : 0, rest = daysTo(dc.due);
       const guess = r.m.unit === '回' && days >= 1 && rest > 0 && !r.met ? Math.round(r.cur + (r.cur - r.from) / days * ((jst(dc.due) - jst(r.at)) / 864e5)) : null;
       return h('div.rule', null, h('div.row', null, h('span', null, r.m.label), r.met ? h('span.tag.good', null, '届いた') : r.cur === null ? h('span.tag.warn', null, '未入力') : h('span.sub', null, `あと${fmt(r.need - r.cur)}${r.m.unit}`)),
-        h('div.num', null, r.cur === null ? '—' : fmt(r.cur), h('small', null, `/ ${fmt(r.need)}${r.m.unit}`)),
+        h('div.num', null, r.cur === null ? '—' : fmt(r.cur), h('small', null, `/ ${fmt(r.need)}${r.m.unit}`)), r.last ? when(r.metric, r.last) : null,
         h('div.bar', { role: 'img', 'aria-label': `目標まで ${Math.round(pct)}%` }, h('i' + (r.met ? '.full-ok' : ''), { style: `width:${pct}%` })),
-        h('p.sub', null, `${+r.from_date.slice(5, 7)}/${+r.from_date.slice(8)} は ${fmt(r.from)}${r.m.unit}から` + (r.at ? `・${stamp(r.at)} の数字（${r.how}）` : '')),
+        h('p.sub', null, `${+r.from_date.slice(5, 7)}/${+r.from_date.slice(8)} は ${fmt(r.from)}${r.m.unit}から`),
         guess !== null ? h('p.sub', null, `このペースなら ${+dc.due.slice(5, 7)}/${+dc.due.slice(8)} に約${fmt(guess)}${r.m.unit}`) : null);
     }),
     h('div.now', null, h('p.sub', null, '今の数字のままなら'), h('b', null, j.known ? (j.text || '決まりを書いていません') : '数字が入っていないので、まだ分かりません')),
@@ -459,66 +460,75 @@ function decisionCard(d, dc) {
     j.rules.some(r => r.m.how === '手入力') ? h('details', { open: j.near && j.need.length > 0 }, h('summary', null, '今の数字を入れる'), j.rules.filter(r => r.m.how === '手入力').map(r => numberForm(r.metric, r.m))) : null,
     h('details', null, h('summary', null, '決めたことを書く'), h('label', { for: box.id }, '決めたことと理由'), box, btn));
 }
-function spark(series) {
-  const v = series.slice(-20).map(s => s[1]);
-  if (v.length < 3) return null;
-  const lo = Math.min(...v), hi = Math.max(...v), W = 88, H = 30, s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS(s.namespaceURI, 'polyline');
-  s.setAttribute('viewBox', `0 0 ${W} ${H}`); s.setAttribute('width', W); s.setAttribute('height', H); s.setAttribute('aria-hidden', 'true');
-  p.setAttribute('points', v.map((n, i) => `${3 + i * (W - 6) / (v.length - 1)},${H - 4 - (hi === lo ? 11 : (n - lo) / (hi - lo) * (H - 8))}`).join(' '));
-  p.setAttribute('fill', 'none'); p.setAttribute('stroke', 'var(--main)'); p.setAttribute('stroke-width', '2'); p.setAttribute('stroke-linejoin', 'round');
-  s.append(p); return s;
+// 数字の時点（その数字を読み取った時刻。アプリの更新時刻ではない）。LINE は LINE の集計がどの日の分までか
+const md = t => `${+t.slice(5, 7)}/${+t.slice(8, 10)}`;
+const dayOf = (id, x) => x[3] || (id === 'line_friends' ? new Date(jst(x[0].slice(0, 10)) - 15 * 3600e3).toISOString().slice(0, 10) : x[0].slice(0, 10));
+function when(id, x) {
+  const t = x[0].slice(0, 10) === todayText() ? '今日' : md(x[0]), old = Date.now() - jst(x[0]) >= 864e5;
+  return h('p.sub' + (old ? '.late' : ''), null, id === 'line_friends' && x[2] !== '手入力' ? `${md(dayOf(id, x))}までの集計` : `${t} ${+x[0].slice(11, 13)}:${x[0].slice(14, 16)} 時点${x[2] === '手入力' ? '（手入力）' : ''}`);
+}
+const signed = n => (n > 0 ? '+' : n < 0 ? '−' : '±') + fmt(Math.abs(n));
+// 1日1点にまとめる（同じ日に何度か読んだら、最後の数字）
+function daily(id, m) {
+  const by = new Map();
+  for (const x of m.series) by.set(dayOf(id, x), x[1]);
+  return [...by].sort((a, b) => a[0] < b[0] ? -1 : 1);
+}
+// 推移のグラフ：横は日付の間隔どおり。点の上に数字を出し、指かマウスで触れた日の数字と前からの差を下に出す
+function lineChart(id, m) {
+  const s = daily(id, m), end = s.length - 1;
+  if (s.length < 2) return null;
+  const W = 340, H = 136, L = 38, IN = 14, R = 20, T = 22, B = 22, NS = 'http://www.w3.org/2000/svg';
+  const v = s.map(x => x[1]), t = s.map(x => Math.round((jst(x[0]) - jst(s[0][0])) / 864e5)), span = t[end], lo = Math.min(...v), hi = Math.max(...v), raw = Math.max(1, (hi - lo) / 3), p10 = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 5, 10].map(k => k * p10).find(k => k >= raw), a = Math.floor(lo / step) * step, b = Math.max(a + step, Math.ceil(hi / step) * step);
+  const XD = n => L + IN + n / span * (W - L - IN - R), X = i => XD(t[i]), Y = n => H - B - (n - a) / (b - a) * (H - T - B);
+  const svg = document.createElementNS(NS, 'svg');
+  const el = (tag, at, txt) => { const e = document.createElementNS(NS, tag); for (const [k, x] of Object.entries(at)) e.setAttribute(k, x); if (txt) e.textContent = txt; svg.append(e); return e; };
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('class', 'chart'); svg.setAttribute('role', 'img');
+  svg.setAttribute('aria-label', `${m.label}の推移。${md(s[0][0])}の${fmt(v[0])}${m.unit}から、${md(s[end][0])}の${fmt(v[end])}${m.unit}まで`);
+  for (let n = a; n <= b; n += step) { el('line', { x1: L, x2: W - 4, y1: Y(n), y2: Y(n), stroke: 'var(--line)' }); el('text', { x: L - 6, y: Y(n) + 4, 'text-anchor': 'end' }, fmt(n)); }
+  const every = [1, 2, 3, 7, 14, 30, 60, 90].find(k => span / k <= 6) || Math.ceil(span / 6);
+  for (let n = span; n >= 0; n -= every) {
+    el('line', { x1: XD(n), x2: XD(n), y1: H - B, y2: H - B + 4, stroke: 'var(--sub)' });
+    el('text', { x: XD(n), y: H - 5, 'text-anchor': 'middle' }, md(new Date(+jst(s[0][0]) + n * 864e5 + 9 * 3600e3).toISOString()));
+  }
+  el('polyline', { points: v.map((n, i) => `${X(i)},${Y(n)}`).join(' '), fill: 'none', stroke: 'var(--main)', 'stroke-width': 2, 'stroke-linejoin': 'round' });
+  v.forEach((n, i) => el('circle', { cx: X(i), cy: Y(n), r: 3, fill: 'var(--main)' }));
+  for (let i = end, next = Infinity; i >= 0; i--) if (next - X(i) >= 38) { next = X(i); el('text', { x: X(i), y: Y(v[i]) - 8, 'text-anchor': 'middle', class: 'val' }, fmt(v[i])); }
+  const dot = el('circle', { r: 5, cx: X(end), cy: Y(v[end]), fill: 'var(--main)', stroke: 'var(--card)', 'stroke-width': 2 });
+  const tell = i => `${md(s[i][0])}は ${fmt(v[i])}${m.unit}${i ? `（${md(s[i - 1][0])}から ${signed(v[i] - v[i - 1])}）` : ''}`, note = h('p.sub', { 'aria-live': 'polite' }, tell(end));
+  const pick = e => {
+    const r = svg.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * W; let i = 0;
+    t.forEach((_, j) => { if (Math.abs(X(j) - x) < Math.abs(X(i) - x)) i = j; });
+    dot.setAttribute('cx', X(i)); dot.setAttribute('cy', Y(v[i])); note.textContent = tell(i);
+  };
+  svg.addEventListener('pointerdown', pick); svg.addEventListener('pointermove', pick);
+  return [svg, note, h('details', null, h('summary', null, '日ごとの数字'), h('p.sub', { style: 'margin-bottom:6px' }, '右は、1つ前の記録からの差'), h('div.days', null, s.map((x, i) => [h('span.sub', null, md(x[0])), h('b', null, fmt(x[1]) + m.unit), h('span.sub', null, i ? signed(x[1] - v[i - 1]) : '')]).reverse()))];
 }
 function metricRow(id, m) {
-  const s = m.series, last = s[s.length - 1], prev = s[s.length - 2], diff = last && prev ? last[1] - prev[1] : null;
-  return h('div', null, h('div.row', null, h('div.grow', null, h('div.sub', null, m.label),
-    h('div.num', null, last ? fmt(last[1]) : '未入力', last ? h('small', null, m.unit) : null)), spark(s)),
-    h('p.sub', null, last ? `${stamp(last[0])}・${last[2]}` + (diff !== null ? `・前回（${+prev[0].slice(5, 7)}/${+prev[0].slice(8, 10)}）から ${diff > 0 ? '+' : diff < 0 ? '−' : '±'}${fmt(Math.abs(diff))}` : '') : `${m.how}・まだ一度も入っていません`),
+  const last = m.series[m.series.length - 1];
+  return h('div', null, h('div.sub', null, m.label), h('div.num', null, last ? fmt(last[1]) : '未入力', last ? h('small', null, m.unit) : null),
+    last ? when(id, last) : h('p.sub', null, `${m.how}・まだ一度も入っていません`), lineChart(id, m),
     m.how === '手入力' ? h('details', null, h('summary', null, '数字を入れる'), numberForm(id, m)) : m.link ? h('p.sub', null, link(m.link.url, m.link.title)) : null);
 }
 function xCard(d) {
   const n = d.x.now, b = d.x.before, rest = n.top === null ? null : n.total - n.top;
-  const md = s => `${+s.slice(5, 7)}/${+s.slice(8)}`;
   if (n.median === null) return h('p.card.sub', null, 'この7日の表示数はまだ読めていません');
   return h('div.card', null, h('p.sub', null, `${md(n.from)}〜${md(n.to)} の投稿 ${n.n}本・自動${d.x_at ? `（${stamp(d.x_at)} 時点）` : ''}`),
     h('div.rule', null, h('div.sub', null, '1本あたりの表示（真ん中の値）'), h('div.num', null, fmt(n.median), h('small', null, '回')), b.median !== null ? h('p.sub', null, `その前の7日は ${fmt(b.median)}回`) : null),
     h('div.rule', null, h('div.sub', null, '合計から、一番伸びた1本を除いた分'), h('div.num', null, fmt(rest), h('small', null, '回')), b.top !== null ? h('p.sub', null, `その前の7日は ${fmt(b.total - b.top)}回`) : null),
     h('div.rule', null, h('div.sub', null, `一番伸びた1本（${fmt(n.top)}回）`), h('div', { style: 'font-size:15px' }, n.top_title), link(n.top_url, '投稿を見る')));
 }
-// フォロワーの推移：横は日付の間隔どおり。指かマウスで触れた日の数字を下に出す
-function followerChart(s) {
-  if (s.length < 3) return null;
-  const md = t => `${+t.slice(5, 7)}/${+t.slice(8, 10)}`, W = 340, H = 140, L = 40, R = 12, T = 10, B = 22, NS = 'http://www.w3.org/2000/svg';
-  const v = s.map(x => x[1]), t = s.map(x => +jst(x[0])), lo = Math.min(...v), hi = Math.max(...v), raw = Math.max(1, (hi - lo) / 3), p10 = 10 ** Math.floor(Math.log10(raw));
-  const step = [1, 2, 5, 10].map(k => k * p10).find(k => k >= raw), a = Math.floor(lo / step) * step, b = Math.max(a + step, Math.ceil(hi / step) * step);
-  const X = i => L + (t[i] - t[0]) / (t[t.length - 1] - t[0] || 1) * (W - L - R), Y = n => H - B - (n - a) / (b - a) * (H - T - B);
-  const el = (tag, at, txt) => { const e = document.createElementNS(NS, tag); for (const [k, x] of Object.entries(at)) e.setAttribute(k, x); if (txt) e.textContent = txt; svg.append(e); return e; };
-  const svg = document.createElementNS(NS, 'svg'), note = h('p.sub', { 'aria-live': 'polite' }, 'グラフに触れると、その日の人数が出ます');
-  svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('class', 'chart'); svg.setAttribute('role', 'img');
-  svg.setAttribute('aria-label', `フォロワーの推移。${md(s[0][0])}の${fmt(v[0])}人から、${md(s[s.length - 1][0])}の${fmt(v[v.length - 1])}人まで`);
-  for (let n = a; n <= b; n += step) { el('line', { x1: L, x2: W - R, y1: Y(n), y2: Y(n), stroke: 'var(--line)' }); el('text', { x: L - 6, y: Y(n) + 4, 'text-anchor': 'end' }, fmt(n)); }
-  el('text', { x: L, y: H - 5 }, md(s[0][0])); el('text', { x: W - R, y: H - 5, 'text-anchor': 'end' }, md(s[s.length - 1][0]));
-  el('polyline', { points: v.map((n, i) => `${X(i)},${Y(n)}`).join(' '), fill: 'none', stroke: 'var(--main)', 'stroke-width': 2, 'stroke-linejoin': 'round' });
-  const dot = el('circle', { r: 4.5, cx: X(v.length - 1), cy: Y(v[v.length - 1]), fill: 'var(--main)', stroke: 'var(--card)', 'stroke-width': 2 });
-  const pick = e => {
-    const r = svg.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * W; let i = 0;
-    t.forEach((_, j) => { if (Math.abs(X(j) - x) < Math.abs(X(i) - x)) i = j; });
-    dot.setAttribute('cx', X(i)); dot.setAttribute('cy', Y(v[i])); note.textContent = `${stamp(s[i][0])}　${fmt(v[i])}人`;
-  };
-  svg.addEventListener('pointerdown', pick); svg.addEventListener('pointermove', pick);
-  return [svg, note];
-}
 function postsView(d) {
-  const f = d.metrics.x_followers.series, last = f[f.length - 1], sign = n => (n > 0 ? '+' : n < 0 ? '−' : '±') + fmt(Math.abs(n));
-  const md = t => `${+t.slice(5, 7)}/${+t.slice(8, 10)}`;
+  const f = d.metrics.x_followers.series, last = f[f.length - 1];
   const rows = postSort === 'date' ? d.posts : [...d.posts].sort((a, b) => (b[postSort] ?? -1) - (a[postSort] ?? -1));
   const react = p => {
     const x = [['表示', p.imp], ['いいね', p.likes], ['リポスト', p.rt], ['返信', p.replies], ['保存', p.bm]].filter(y => y[1] != null);
     return x.length ? h('div.reacts', null, x.map(([n, c]) => h('span', null, n + ' ', h('b', null, fmt(c))))) : h('p.sub', null, '反響の数字は、まだ読めていません');
   };
   return [h('h2', { style: 'margin-top:8px' }, 'フォロワー'),
-    last ? h('div.card', null, h('div.num', null, fmt(last[1]), h('small', null, '人')), h('p.sub', null, `${stamp(last[0])} 時点`),
-      (d.followers || []).length ? h('p', { style: 'margin-top:4px' }, d.followers.map(x => `${md(x.at)}から ${sign(x.diff)}人`).join('　')) : null, followerChart(f),
-      h('details', null, h('summary', null, '日ごとの記録'), [...f].reverse().map(x => h('div.row', null, h('span.sub', null, stamp(x[0])), h('span', null, fmt(x[1]) + '人'))))) : h('p.card.sub', null, 'まだ読めていません'),
+    last ? h('div.card', null, h('div.num', null, fmt(last[1]), h('small', null, '人')), when('x_followers', last),
+      (d.followers || []).length ? h('p', { style: 'margin-top:4px' }, d.followers.map(x => `${md(x.at)}から ${signed(x.diff)}人`).join('　')) : null, lineChart('x_followers', d.metrics.x_followers)) : h('p.card.sub', null, 'まだ読めていません'),
     h('h2', null, 'この7日の投稿'), xCard(d),
     h('h2', null, 'ツイートごとの反響'),
     h('div.sorts', null, [['date', '新しい順'], ['imp', '表示順'], ['likes', 'いいね順']].map(([id, name]) =>
@@ -556,7 +566,7 @@ function planView(d) {
 
 // ---- 端末をつなぐ ----
 function pairView(msg) {
-  $('title').textContent = '運営ノート'; $('nav').hidden = true; $('reload').hidden = true;
+  $('title').textContent = 'Xカルテ'; $('nav').hidden = true; $('reload').hidden = true;
   const inp = h('input', { type: 'text', id: 'code', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', placeholder: 'ABCDE-FGH23' });
   const err = h('p', { role: 'alert', style: 'color:var(--bad);margin-top:8px' });
   const btn = h('button.full', { on: async () => {
@@ -576,7 +586,7 @@ function pairView(msg) {
   const phone = /iPhone|iPad/.test(navigator.userAgent) && !navigator.standalone;
   $('main').replaceChildren(...[msg ? h('div.state.bad', null, msg) : null,
     phone ? h('div.card', null, h('h3', null, '先に、ホーム画面に置いてください'), h('p', null, 'Safari の共有ボタン（四角から上に矢印）を押し、「ホーム画面に追加」を選びます。できたアイコンから開いて、そこで番号を入れてください。')) : null,
-    h('div.card', null, h('h3', null, 'つなぐ番号を入れる'), h('p.sub', null, '番号は、Windows の運営ノートの「端末をつなぐ」に出ます。Claude に「つなぐ番号を送って」と頼むと LINE に届きます。'), h('label', { for: 'code' }, '番号（10文字）'), inp, err, btn)].filter(Boolean));
+    h('div.card', null, h('h3', null, 'つなぐ番号を入れる'), h('p.sub', null, '番号は、Windows のXカルテの「端末をつなぐ」に出ます。Claude に「つなぐ番号を送って」と頼むと LINE に届きます。'), h('label', { for: 'code' }, '番号（10文字）'), inp, err, btn)].filter(Boolean));
 }
 
 // ---- 左右のフリックでタブを切り替える（書きかけの入力があるときと、画面の端からの操作では動かさない） ----
