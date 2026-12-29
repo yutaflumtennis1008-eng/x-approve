@@ -631,6 +631,10 @@ async function newer() {
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { load(true); newer(); } });
 setInterval(() => { if (!document.hidden) load(true); }, 60e3);
+// 「選ぶ」を押してから3分は10秒おきに読み直し、選んだ案がすぐ消えるようにする（Windows 版の Pick と同じ）
+let pickedAt = 0;
+document.addEventListener('click', e => { if (e.target.closest && e.target.closest('a.btn')) pickedAt = Date.now(); });
+setInterval(() => { if (!document.hidden && Date.now() - pickedAt < 18e4) load(true); }, 10e3);
 (async () => {
   if (!await openKeys()) return pairView();
   const last = store.get('unei.last');
