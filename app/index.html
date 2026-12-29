@@ -97,7 +97,7 @@ const WEEK = ['日', '月', '火', '水', '木', '金', '土'];
 const $ = id => document.getElementById(id);
 let data = null, pending = [], tab = 'today', loading = false, offline = '', fresh = new Set();
 const TABS = ['today', 'goal', 'posts', 'plan', 'bell'];
-let postSort = 'date', postShow = 20;
+let postSort = 'date', postShow = 20, netaDraft = '';
 
 // ---- 部品 ----
 function h(tag, attrs, ...kids) {
@@ -220,6 +220,7 @@ function view() {
       d.metrics[p.metric].series.push([p.at, p.value, '手入力']);
       for (const e of d.events) if (e.metric === p.metric && e.date <= p.at.slice(0, 10)) e.done = true;
     }
+    if (p.type === 'neta' && d.neta) d.neta.unshift({ at: p.at, text: p.text, state: 'ノートPCの受け取り待ち', note: '', busy: true });
     if (p.type === 'event_add') d.events.push({ id: 'u-' + p.id, date: p.date, title: p.title });
     if (p.type === 'event_done') { const e = d.events.find(x => x.id === p.event); if (e) e.done = p.done; }
     if (p.type === 'decide') { const x = d.decisions.find(y => y.id === p.decision); if (x) x.result = { at: p.at, text: p.text, values: {} }; }
@@ -263,7 +264,7 @@ function bellView(d) {
   if (!all.length) return [h('div.card.rest', null, 'お知らせはありません', h('p.sub', null, '取り組むことが新しく出たら、ここに出ます'))];
   return [h('div.card.list', { style: 'overflow:hidden' }, all.map(a => h('div' + (fresh.has(alertKey(a)) ? '.new' : ''), null, h('div.row', { style: 'align-items:flex-start' },
     h('div.grow', null, h('p.sub', null, stamp(a.at), fresh.has(alertKey(a)) ? ' ・新着' : ''), h('div', { style: 'font-weight:600' }, a.title), h('p.sub', null, a.body)),
-    a.failed ? failedOk(a.failed) : link(a.url, '選ぶ', '.btn') || h('button.soft', { on: () => openTab(a.tab) }, '見る')))))];
+    a.failed ? failedOk(a.failed, a.neta) : link(a.url, '選ぶ', '.btn') || h('button.soft', { on: () => openTab(a.tab) }, '見る')))))];
 }
 
 // ---- アイコンの赤丸の数字（ホーム画面のアイコンから開いたときに使える。閉じているあいだも数を変えるには、iPhone の決まりで通知の許可が要る） ----
@@ -365,9 +366,23 @@ function freshness(d) {
 }
 const stale = d => Date.now() - jst(d.made) > STALE_MIN * 6e4;
 
-function failedOk(recs) {
-  const btn = h('button.soft', { on: submit(() => btn, () => ({ type: 'failed_ok', recs }), '消しました。「今日」の下の「過去の失敗」に7日残ります') }, '確認した');
+function failedOk(recs, neta) {
+  const btn = h('button.soft', { on: submit(() => btn, () => ({ type: 'failed_ok', recs }), neta ? '消しました。理由は「今日」の「ネタを渡す」に7日残ります' : '消しました。「今日」の下の「過去の失敗」に7日残ります') }, '確認した');
   return btn;
+}
+// 「ネタを渡す」：送るとノートPCが調べて、すぐ投稿案にする。渡したネタの進み具合を下に出す（Windows 版の Neta と同じ）
+const NETA_MAX = 1000;
+function netaCard(d) {
+  if (!d.neta) return null;  // ノートPCがまだ受け取れない版のあいだは出さない
+  if (pending.some(p => p.type === 'neta' && p.text === netaDraft.trim())) netaDraft = '';
+  const box = h('textarea', { id: 'neta', maxlength: String(NETA_MAX), placeholder: '例：健診の腹部エコーで「胆のうポリープ」と書かれた人の不安' });
+  box.value = netaDraft;
+  box.addEventListener('input', () => { netaDraft = box.value; });
+  const btn = h('button.full', { on: submit(() => btn, () => { if (!box.value.trim()) throw new Error('ネタを書いてください'); return { type: 'neta', text: box.value.trim() }; }, 'ネタを送りました。案ができたら、お知らせに出ます') }, '送って案を作る');
+  const row = x => h('div', null, h('div.row', { style: 'align-items:flex-start' }, h('div.grow', null, h('p.sub', null, stamp(x.at)), h('div.clip', { style: 'font-size:15px' }, x.text)), h('span.tag' + (x.bad ? '.bad' : x.busy ? '' : '.good'), null, x.state)), x.note ? h('p.sub', null, x.note) : null);
+  return [h('h2', null, 'ネタを渡す'), h('div.card', null, h('label', { for: 'neta', style: 'margin-top:0' }, 'ざっくりで大丈夫です。調べて、投稿案にします。'), box, btn,
+    d.neta.slice(0, 3).map(x => h('div.rule', null, row(x))),
+    d.neta.length > 3 ? h('details', null, h('summary', null, `前に渡したネタ（${d.neta.length - 3}件）`), d.neta.slice(3).map(x => h('div.rule', null, row(x)))) : null)];
 }
 function failedCard(d) {
   const bad = d.todo.filter(t => t.failed && t.items.every(i => i.rec)), n = bad.reduce((s, t) => s + t.items.length, 0);
@@ -414,6 +429,7 @@ function todayView(d) {
     !bad.length && !stale(d) ? h('div.state.good', null, `自動の仕組みは動いています（${stamp(d.made)} 時点）`) : null,
     cards.length ? [h('h2', null, '先生がすること'), cards] : h('div.card.rest', null, '今日はすることなし', h('p.sub', null, '選ぶ案も、近い判断もありません')),
     pushCard(),
+    netaCard(d),
     h('h2', null, '今日の投稿'),
     d.made.slice(0, 10) !== today ? h('p.card.sub', null, '今日の分はまだ届いていません') :
     d.posts_today.length ? h('div.card.list', null, d.posts_today.map(p => h('div.row', { style: 'align-items:flex-start' }, h('span.time', null, p.time), h('div.grow', null, h('div.clip', { style: 'font-size:15px' }, p.text), h('p.sub', null, p.lane)),
