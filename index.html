@@ -105,6 +105,7 @@
 // 受け口（Google Apps Script）。承認ページは鍵（k）、ネタ提案ページは LINE ログインのトークンで確かめる
 const API = "https://script.google.com/macros/s/AKfycbxDx_sbobVwSXbsIjyg-0Ij4axSwhhLTGA5r-yXz572rcwWtxLuJ1YDXFMKaSFDztgK/exec";
 let K = "", FILE = "";
+let TICKET = "";  // Xカルテの「選ぶ」から開いたときの、その案だけの合鍵（URL の # の後ろ）。LINE ログインの代わりに使う
 let OWNER = false;  // 一覧の「選んで投稿」から開いた承認（引用RTの依頼の案）。鍵の代わりに LINE ログインで確かめる
 
 function params() {
@@ -252,6 +253,8 @@ async function main() {
   }
   if (p.get("page") === "neta" || p.get("page") === "quote") return netaMain(liffId, p.get("page"), p.get("url") || "");
   // メールの「選んで投稿」（引用RTの依頼・リプライへの返信の案）：LINE ログインで本人か確かめて、その案の承認の画面を開く
+  TICKET = new URLSearchParams(location.hash.slice(1)).get("t") || "";
+  if (p.get("page") === "own" && p.get("file") && TICKET) return openApprove(p.get("file"));
   if (p.get("page") === "own") return netaMain(liffId, "quote", "", p.get("file") || "");
   K = p.get("k") || ""; FILE = p.get("file") || "";
   if (!K || !FILE) { document.getElementById("sub").textContent = ""; show("開き方が正しくありません。LINE のカードの「選んで投稿」から開いてください。", true); return; }
@@ -306,7 +309,7 @@ const KIND_LABEL = { neta: "ネタ", quote: "引用RT", reply: "リプ返信" };
 // 一覧の「選んで投稿」：同じページの中で承認の画面に切り替える
 async function openApprove(file) {
   OWNER = true; FILE = file;
-  for (const [id, v] of [["own", "none"], ["approve", "block"], ["back", "inline-block"], ["m", "none"], ["c", "none"]])
+  for (const [id, v] of [["own", "none"], ["approve", "block"], ["back", TICKET ? "none" : "inline-block"], ["m", "none"], ["c", "none"]])
     document.getElementById(id).style.display = v;
   const b = document.getElementById("b");
   b.style.display = "none"; b.disabled = false; b.textContent = "チェックした案を投稿する";
@@ -370,7 +373,7 @@ function count(id) {
 }
 
 async function api(body) {
-  const r = await fetch(API, { method: "POST", body: JSON.stringify(Object.assign(body, tokens())) });
+  const r = await fetch(API, { method: "POST", body: JSON.stringify(Object.assign(body, TICKET ? { ticket: TICKET } : tokens())) });
   return r.json();
 }
 
@@ -434,6 +437,7 @@ async function netaLoad() {
 function closeMe() {
   try { if (window.liff && liff.isInClient && liff.isInClient()) { liff.closeWindow(); return; } } catch (e) {}
   window.close();
+  if (TICKET) setTimeout(() => show("受け付けました。この画面は、画面の端の「完了」や「×」で閉じてください。", false), 400);  // iPhone はページから閉じられないことがある
 }
 
 main();
