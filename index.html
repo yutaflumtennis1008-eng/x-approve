@@ -15,7 +15,7 @@
   h1{font-size:18px;margin:0 0 6px}
   h2{font-size:16px;margin:24px 0 8px;display:flex;align-items:center;justify-content:space-between}
   .sub{font-size:13px;color:#666;margin:0 0 12px;word-break:break-all}
-  label{display:flex;gap:12px;align-items:flex-start;background:#fff;border-radius:12px;padding:14px;margin-bottom:10px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+  .cand{display:flex;gap:12px;align-items:flex-start;background:#fff;border-radius:12px;padding:14px;margin-bottom:10px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
   input[type=checkbox]{width:28px;height:28px;flex:none;margin:2px 0 0}
   .w{flex:1;min-width:0}
   .id{font-weight:bold;font-size:17px}
@@ -24,7 +24,7 @@
   .own{display:inline-block;background:#fde7ef;color:#ad1457;border-radius:6px;padding:1px 6px;font-size:12px;margin-left:6px}
   /* 画像の付く候補（2026-11-21〜）：番号の横の印・カードの左の帯・本の下の枠 */
   .pic{display:inline-block;background:#ef6c00;color:#fff;border-radius:6px;padding:1px 8px;font-size:12px;margin-left:6px}
-  label.haspic{border-left:6px solid #ef6c00}
+  .cand.haspic{border-left:6px solid #ef6c00}
   .picbox{margin:8px 0 12px;padding:10px 12px;border:2px dashed #ef6c00;border-radius:10px;background:#fff8e1;font-size:13px;line-height:1.5;color:#5d4037}
   .picbox .h{font-size:15px;font-weight:bold;color:#e65100}
   .picbox .how{margin-top:4px}
@@ -34,6 +34,8 @@
   .body{font-size:15px;line-height:1.6;white-space:pre-wrap;margin-top:8px;color:#222;word-break:break-word}
   /* 文面はその場で直せる入力欄（2026-11-21〜）。直した欄は橙の枠 */
   textarea.edit{min-height:0;font-size:16px;padding:10px;margin-top:6px;resize:vertical;overflow:hidden;white-space:pre-wrap}
+  textarea.edit{caret-color:#1f6f8b;-webkit-user-select:text;user-select:text}
+  @media (pointer:coarse){textarea.edit{overflow:auto}}  /* iPhone：欄の外を切り取る指定でカーソルまで隠れないように（2027-01-02） */
   textarea.edit.changed{border:2px solid #ef6c00;background:#fffaf0}
   .mark{font-weight:bold;color:#1f6f8b;margin-top:10px}
   .fixed{display:inline-block;background:#ef6c00;color:#fff;border-radius:6px;padding:1px 6px;font-size:12px;margin-left:6px}
@@ -154,8 +156,8 @@ function imageBox(line) {
     d.appendChild(t);
     if (desc.length > PIC_CLIP) {
       const more = el("span", "more", "全文");
-      // 枠はチェックボックスの label の中なので、押してもチェックが変わらないように止める
-      more.onclick = e => { e.preventDefault(); t.nodeValue = desc; more.remove(); };
+      // 枠は押すとチェックが変わるカードの中なので、ここを押しても変わらないように止める
+      more.onclick = e => { e.stopPropagation(); t.nodeValue = desc; more.remove(); };
       d.appendChild(more);
     }
     box.appendChild(d);
@@ -180,7 +182,7 @@ function splitTweets(body) {
   return out.map(t => ({ text: t.text.join("\n").replace(/^\n+|\n+$/g, ""), notes: t.notes }));
 }
 
-function grow(ta) { ta.style.height = "auto"; ta.style.height = ta.scrollHeight + 2 + "px"; }
+function grow(ta) { ta.style.height = "auto"; ta.style.height = ta.scrollHeight + ta.offsetHeight - ta.clientHeight + "px"; }
 
 function editor(c, cb, idNode) {
   // 本ごとの入力欄（最初から案の文面が入っている）。直すと橙の枠になり、その案にチェックが入る
@@ -194,9 +196,9 @@ function editor(c, cb, idNode) {
     ta.dataset.id = c.id; ta.dataset.n = String(i + 1); ta.dataset.orig = t.text;
     ta.rows = 2;
     ta.oninput = () => {
-      grow(ta);
       const changed = ta.value !== ta.dataset.orig;
       ta.classList.toggle("changed", changed);
+      grow(ta);
       if (changed) cb.checked = true;
       const any = [...box.querySelectorAll("textarea.edit")].some(x => x.value !== x.dataset.orig);
       if (any && !badge) { badge = el("span", "fixed", "直した"); idNode.appendChild(badge); }
@@ -214,9 +216,13 @@ function render(cands) {
   list.textContent = "";
   MAKE_PIC = new Set();
   for (const c of cands) {
-    const label = el("label");
+    // 入力欄を label の中に入れると、iPhone で押したときにチェックボックスと取り合うので、ふつうの枠にして
+    // 「カードのどこを押してもチェックが変わる」動きだけ残す（2027-01-02）
+    const label = el("div", "cand");
     const cb = el("input");
-    cb.type = "checkbox"; cb.name = "ids"; cb.value = c.id;
+    cb.type = "checkbox"; cb.name = "ids"; cb.value = c.id; cb.setAttribute("aria-label", c.id + " を選ぶ");
+    cb.onclick = e => e.stopPropagation();
+    label.onclick = () => { cb.checked = !cb.checked; };
     const w = el("div", "w");
     const id = el("div", "id", c.id);
     const pics = (c.body || "").split("\n").filter(l => l.startsWith(IMAGE_NOTE));
@@ -224,7 +230,7 @@ function render(cands) {
       MAKE_PIC.add(c.id);
       id.appendChild(el("span", "pic", "🖼 画像を作る"));
     } else if (pics.length) id.appendChild(el("span", "pic", "🖼 画像つき"));
-    if (pics.length) label.className = "haspic";
+    if (pics.length) label.classList.add("haspic");
     if (c.own) id.appendChild(el("span", "own", "持ち込み"));
     if (c.need) id.appendChild(el("span", "need", "個別承認が必要"));
     w.appendChild(id);
