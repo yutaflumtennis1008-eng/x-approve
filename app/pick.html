@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<!-- index.html から tools\pick_page.py で作ったもの。手で直さない -->
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self'; connect-src https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'">
+<title>X 投稿の承認</title>
+<!-- アイコン（LINE で最小化したときなどに出る）。公式LINEのトップ画像と同じ水彩の作風（2026-11-07） -->
+<link rel="icon" type="image/png" sizes="32x32" href="../favicon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="../icon-192.png">
+<link rel="icon" type="image/png" sizes="512x512" href="../icon-512.png">
+<link rel="apple-touch-icon" sizes="180x180" href="../apple-touch-icon.png">
+<style>
+  body{font-family:-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;margin:0;padding:16px;background:#f4f6f8;color:#222}
+  h1{font-size:18px;margin:0 0 6px}
+  h2{font-size:16px;margin:24px 0 8px;display:flex;align-items:center;justify-content:space-between}
+  .sub{font-size:13px;color:#666;margin:0 0 12px;word-break:break-all}
+  .cand{display:flex;gap:12px;align-items:flex-start;background:#fff;border-radius:12px;padding:14px;margin-bottom:10px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+  input[type=checkbox]{width:28px;height:28px;flex:none;margin:2px 0 0}
+  .w{flex:1;min-width:0}
+  .id{font-weight:bold;font-size:17px}
+  .t{font-size:14px;color:#444;margin-top:2px}
+  .need{display:inline-block;background:#fdecea;color:#c62828;border-radius:6px;padding:1px 6px;font-size:12px;margin-left:6px}
+  .own{display:inline-block;background:#fde7ef;color:#ad1457;border-radius:6px;padding:1px 6px;font-size:12px;margin-left:6px}
+  /* 画像の付く候補（2026-11-21〜）：番号の横の印・カードの左の帯・本の下の枠 */
+  .pic{display:inline-block;background:#ef6c00;color:#fff;border-radius:6px;padding:1px 8px;font-size:12px;margin-left:6px}
+  .cand.haspic{border-left:6px solid #ef6c00}
+  .picbox{margin:8px 0 12px;padding:10px 12px;border:2px dashed #ef6c00;border-radius:10px;background:#fff8e1;font-size:13px;line-height:1.5;color:#5d4037}
+  .picbox .h{font-size:15px;font-weight:bold;color:#e65100}
+  .picbox .how{margin-top:4px}
+  .picbox .desc{margin-top:6px;color:#666}
+  .picbox .desc b{color:#8d6e63}
+  .picbox .more{color:#1f6f8b;text-decoration:underline;margin-left:6px}
+  .body{font-size:15px;line-height:1.6;white-space:pre-wrap;margin-top:8px;color:#222;word-break:break-word}
+  /* 文面はその場で直せる入力欄（2026-11-21〜）。直した欄は橙の枠 */
+  textarea.edit{min-height:0;font-size:16px;padding:10px;margin-top:6px;resize:vertical;overflow:hidden;white-space:pre-wrap}
+  textarea.edit{caret-color:#1f6f8b;-webkit-user-select:text;user-select:text}
+  @media (pointer:coarse){textarea.edit{overflow:auto}}  /* iPhone：欄の外を切り取る指定でカーソルまで隠れないように（2027-01-02） */
+  textarea.edit.changed{border:2px solid #ef6c00;background:#fffaf0}
+  .mark{font-weight:bold;color:#1f6f8b;margin-top:10px}
+  .fixed{display:inline-block;background:#ef6c00;color:#fff;border-radius:6px;padding:1px 6px;font-size:12px;margin-left:6px}
+  .orig{font-size:13px;line-height:1.5;white-space:pre-wrap;margin-top:8px;padding:8px 10px;border-left:3px solid #bbb;background:#f7f7f7;color:#555;word-break:break-word}
+  .orig b{display:block;font-size:12px;color:#888;margin-bottom:2px}
+  button{width:100%;padding:16px;font-size:18px;font-weight:bold;color:#fff;background:#1f6f8b;border:0;border-radius:12px;margin-top:8px}
+  button:disabled{background:#9bb}
+  button.small{width:auto;padding:6px 12px;font-size:13px;margin:0;background:#e6ecef;color:#1f6f8b}
+  .msg{margin-top:14px;padding:12px;border-radius:10px;background:#fff;font-size:15px;white-space:pre-wrap}
+  .err{background:#fdecea;color:#c62828}
+  textarea,input[type=url]{box-sizing:border-box;width:100%;padding:12px;font-size:16px;line-height:1.6;border:1px solid #cdd6db;border-radius:12px;font-family:inherit;background:#fff}
+  textarea{min-height:140px}
+  input[type=url]{margin-bottom:10px}
+  .tabs{display:flex;gap:8px;margin:0 0 14px}
+  .tabs button{flex:1;margin:0;padding:12px 6px;font-size:16px;background:#e6ecef;color:#1f6f8b}
+  .tabs button.on{background:#1f6f8b;color:#fff}
+  .kind{font-size:12px;color:#1f6f8b;font-weight:bold}
+  .item a{color:#1f6f8b;word-break:break-all;font-size:13px}
+  .note{font-size:12px;color:#ad1457;margin:6px 0 0}
+  .count{font-size:12px;color:#888;text-align:right;margin-top:4px}
+  .item{background:#fff;border-radius:12px;padding:12px 14px;margin-bottom:10px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+  .item .top{display:flex;gap:8px;align-items:center;font-size:12px;color:#888}
+  .badge{display:inline-block;border-radius:6px;padding:1px 8px;font-size:12px;font-weight:bold}
+  .s-queued{background:#eceff1;color:#546e7a}.s-running{background:#e3f2fd;color:#1565c0}.s-done{background:#e8f5e9;color:#2e7d32}
+  .s-used{background:#fde7ef;color:#ad1457}.s-failed,.s-dropped{background:#fdecea;color:#c62828}
+  .s-posted{background:#e8f5e9;color:#2e7d32}.s-skipped{background:#eceff1;color:#546e7a}
+  .item button{padding:10px;font-size:15px;margin-top:10px}
+  #back{margin:0 0 10px}
+  .item .q{font-size:14px;line-height:1.5;margin-top:6px;white-space:pre-wrap;word-break:break-word}
+  .item .ttl{font-size:14px;font-weight:bold;color:#1f6f8b;margin-top:8px}
+  .item .sum{font-size:14px;line-height:1.6;margin-top:4px;color:#333;white-space:pre-wrap;word-break:break-word}
+  .item .nt{font-size:12px;color:#666;margin-top:6px}
+</style>
+</head>
+<body>
+<div id="approve">
+<button id="back" class="small" type="button" style="display:none" onclick="backToList()">← これまでの依頼に戻る</button>
+<h1>X 投稿の承認</h1>
+<p class="sub" id="sub">読み込み中…</p>
+<p class="sub">文面はその場で直せます。直した案には自動でチェックが入り、直した文面で投稿します。</p>
+<div id="list"></div>
+<button id="b" type="button" style="display:none" onclick="go()">チェックした案を投稿する</button>
+</div>
+<div id="own" style="display:none">
+<div class="tabs"><button type="button" id="tab-neta" onclick="tab('neta')">ネタを渡す</button><button type="button" id="tab-quote" onclick="tab('quote')">引用RTを頼む</button></div>
+<div id="neta">
+<p class="sub">「〇〇について〜してみたい」くらいで大丈夫です。Claude が調べて、使い方と裏取りをネタ帳にまとめます。次の定例タスクで優先して使います。</p>
+<textarea id="nt" maxlength="1000" placeholder="例：健診の胃カメラで「萎縮あり」と言われた人向けに何か書きたい" oninput="count('nt')"></textarea>
+<div class="count" id="nt-count">0 / 1000</div>
+<p class="note">患者さんが特定できること（名前・日付・施設など）は書かないでください。</p>
+<button id="nb" type="button" onclick="netaSend('neta')">Claude に渡す</button>
+</div>
+<div id="quote" style="display:none">
+<p class="sub">引用RTしてほしいポストの URL を貼ってください。言いたいことがあれば下に書きます（空なら Claude が考えます）。Claude が文面を2案作ります（10〜20分。夜中も作ります）。できたらメールで知らせます。「選んで投稿」はメールのリンクか、下の「これまでの依頼」から（LINE のカードは送りません）。投稿できるのは今日中です。</p>
+<input id="qu" type="url" inputmode="url" placeholder="https://x.com/…/status/…">
+<textarea id="qt" maxlength="1000" placeholder="（任意）言いたいこと。例：前処置がつらいのは分かる。でも最近は量の少ない下剤もある、と伝えたい" oninput="count('qt')"></textarea>
+<div class="count" id="qt-count">0 / 1000</div>
+<p class="note">患者さんが特定できること（名前・日付・施設など）は書かないでください。</p>
+<button id="qb" type="button" onclick="netaSend('quote')">Claude に頼む</button>
+</div>
+<div id="nm" class="msg" style="display:none"></div>
+<h2>これまでの依頼 <button class="small" type="button" onclick="netaLoad()">更新</button></h2>
+<div id="nlist"><p class="sub">読み込み中…</p></div>
+</div>
+<div id="m" class="msg" style="display:none"></div>
+<button id="c" type="button" style="display:none;background:#666" onclick="closeMe()">閉じる</button>
+<script>
+// 受け口（Google Apps Script）。承認ページは鍵（k）、ネタ提案ページは LINE ログインのトークンで確かめる
+const API = "https://script.google.com/macros/s/AKfycbxDx_sbobVwSXbsIjyg-0Ij4axSwhhLTGA5r-yXz572rcwWtxLuJ1YDXFMKaSFDztgK/exec";
+let K = "", FILE = "";
+// Xカルテ（iPhone のホーム画面のアプリ）の中で開いたとき。app/pick.html はこのページから作る（tools\pick_page.py。手で直さない）
+const INAPP = location.pathname.endsWith("/pick.html");
+function toApp() { if (history.length > 1) history.back(); else location.replace("./"); }
+let TICKET = "";  // Xカルテの「選ぶ」から開いたときの、その案だけの合鍵（URL の # の後ろ）。LINE ログインの代わりに使う
+let OWNER = false;  // 一覧の「選んで投稿」から開いた承認（引用RTの依頼の案）。鍵の代わりに LINE ログインで確かめる
+
+function params() {
+  // LIFF（https://liff.line.me/<ID>?k=…&file=…）から開くと、クエリが liff.state にまとめて入ることがある
+  const p = new URLSearchParams(location.search);
+  const st = p.get("liff.state");
+  if (st) {
+    const q = st.includes("?") ? st.slice(st.indexOf("?") + 1) : st.replace(/^\//, "");
+    new URLSearchParams(q).forEach((v, k) => { if (!p.has(k)) p.set(k, v); });
+  }
+  return p;
+}
+
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+
+function show(text, err, id) {
+  const m = document.getElementById(id || "m");
+  m.style.display = "block";
+  m.textContent = text;
+  m.className = "msg" + (err ? " err" : "");
+}
+
+// 本文の中の画像の行（line_bridge.IMAGE_NOTE と同じ頭）。「🖼［画像を作る｜1:1・Pro］画像の説明」「🖼［画像つき｜1枚］」
+const IMAGE_NOTE = "🖼［";
+const PIC_CLIP = 80;     // 画像の説明はここまで出して、残りは「全文」で開く
+let MAKE_PIC = new Set();  // 選ぶと画像を作る候補（投稿の確認で知らせる）
+
+function imageBox(line) {
+  const m = line.slice(IMAGE_NOTE.length).match(/^([^｜］]*)(?:｜([^］]*))?］(.*)$/);
+  const make = !!m && m[1] === "画像を作る";
+  const opts = m && m[2] ? "（" + m[2] + "）" : "";
+  const desc = m ? m[3].trim() : "";
+  const box = el("div", "picbox");
+  box.appendChild(el("div", "h", (make ? "🖼 ここに画像を作ります" : "🖼 画像つき") + opts));
+  if (make) box.appendChild(el("div", "how",
+    "選ぶと画像を作って LINE に送ります。画像を見て「この画像で投稿」を押したときに投稿されます（「作り直し」「画像なしで投稿」も選べます）。"));
+  if (desc) {
+    const d = el("div", "desc");
+    d.appendChild(el("b", "", "画像の内容："));
+    const t = document.createTextNode(desc.length > PIC_CLIP ? desc.slice(0, PIC_CLIP) + "…" : desc);
+    d.appendChild(t);
+    if (desc.length > PIC_CLIP) {
+      const more = el("span", "more", "全文");
+      // 枠は押すとチェックが変わるカードの中なので、ここを押しても変わらないように止める
+      more.onclick = e => { e.stopPropagation(); t.nodeValue = desc; more.remove(); };
+      d.appendChild(more);
+    }
+    box.appendChild(d);
+  }
+  return box;
+}
+
+const MARKS = "①②③④⑤⑥⑦⑧⑨⑩";
+
+function splitTweets(body) {
+  // 本文（スレッドは「①\n本文\n\n②\n本文」）を本ごとの {text, notes（画像の行）} に分ける。印がなければ1本
+  const lines = body.split("\n");
+  const isMark = ln => ln.trim().length === 1 && MARKS.includes(ln.trim());
+  const multi = lines.length > 0 && isMark(lines[0]);
+  const out = [];
+  let cur = null;
+  for (const ln of lines) {
+    if (multi && isMark(ln)) { cur = { text: [], notes: [] }; out.push(cur); continue; }
+    if (!cur) { cur = { text: [], notes: [] }; out.push(cur); }
+    (ln.startsWith(IMAGE_NOTE) ? cur.notes : cur.text).push(ln);
+  }
+  return out.map(t => ({ text: t.text.join("\n").replace(/^\n+|\n+$/g, ""), notes: t.notes }));
+}
+
+function grow(ta) { ta.style.height = "auto"; ta.style.height = ta.scrollHeight + ta.offsetHeight - ta.clientHeight + "px"; }
+
+function editor(c, cb, idNode) {
+  // 本ごとの入力欄（最初から案の文面が入っている）。直すと橙の枠になり、その案にチェックが入る
+  const box = el("div", "body");
+  const tw = splitTweets(c.body || "");
+  let badge = null;
+  tw.forEach((t, i) => {
+    if (tw.length > 1) box.appendChild(el("div", "mark", MARKS[i] || String(i + 1)));
+    const ta = el("textarea", "edit");
+    ta.value = t.text;
+    ta.dataset.id = c.id; ta.dataset.n = String(i + 1); ta.dataset.orig = t.text;
+    ta.rows = 2;
+    ta.oninput = () => {
+      const changed = ta.value !== ta.dataset.orig;
+      ta.classList.toggle("changed", changed);
+      grow(ta);
+      if (changed) cb.checked = true;
+      const any = [...box.querySelectorAll("textarea.edit")].some(x => x.value !== x.dataset.orig);
+      if (any && !badge) { badge = el("span", "fixed", "直した"); idNode.appendChild(badge); }
+      if (!any && badge) { badge.remove(); badge = null; }
+    };
+    ta.onclick = e => e.stopPropagation();  // 入力欄を押してもチェックが変わらないように
+    box.appendChild(ta);
+    t.notes.forEach(n => box.appendChild(imageBox(n)));
+  });
+  return box;
+}
+
+function render(cands) {
+  const list = document.getElementById("list");
+  list.textContent = "";
+  MAKE_PIC = new Set();
+  for (const c of cands) {
+    // 入力欄を label の中に入れると、iPhone で押したときにチェックボックスと取り合うので、ふつうの枠にして
+    // 「カードのどこを押してもチェックが変わる」動きだけ残す（2027-01-02）
+    const label = el("div", "cand");
+    const cb = el("input");
+    cb.type = "checkbox"; cb.name = "ids"; cb.value = c.id; cb.setAttribute("aria-label", c.id + " を選ぶ");
+    cb.onclick = e => e.stopPropagation();
+    label.onclick = () => { cb.checked = !cb.checked; };
+    const w = el("div", "w");
+    const id = el("div", "id", c.id);
+    const pics = (c.body || "").split("\n").filter(l => l.startsWith(IMAGE_NOTE));
+    if (pics.some(l => l.startsWith(IMAGE_NOTE + "画像を作る"))) {
+      MAKE_PIC.add(c.id);
+      id.appendChild(el("span", "pic", "🖼 画像を作る"));
+    } else if (pics.length) id.appendChild(el("span", "pic", "🖼 画像つき"));
+    if (pics.length) label.classList.add("haspic");
+    if (c.own) id.appendChild(el("span", "own", "持ち込み"));
+    if (c.need) id.appendChild(el("span", "need", "個別承認が必要"));
+    w.appendChild(id);
+    if (c.title) w.appendChild(el("div", "t", c.title));
+    if (c.orig) {
+      const o = el("div", "orig");
+      o.appendChild(el("b", "", "元投稿" + (c.name ? "：" + c.name : "")));
+      o.appendChild(document.createTextNode(c.orig));
+      w.appendChild(o);
+    }
+    w.appendChild(editor(c, cb, id));
+    label.appendChild(cb); label.appendChild(w);
+    list.appendChild(label);
+  }
+  requestAnimationFrame(() => document.querySelectorAll("textarea.edit").forEach(grow));
+  document.getElementById("b").style.display = cands.length ? "block" : "none";
+  if (!cands.length) show("候補が見つかりません（古いカードか、まだ登録されていません）。", true);
+}
+
+async function main() {
+  let p = params();
+  const liffId = p.get("liff");
+  if (liffId && window.liff) {
+    try { await liff.init({ liffId }); } catch (e) { /* LIFF でなくても動く */ }
+    p = params();  // init のあとで URL が本来のクエリに戻ることがある
+  }
+  if (p.get("page") === "neta" || p.get("page") === "quote") return netaMain(liffId, p.get("page"), p.get("url") || "");
+  // メールの「選んで投稿」（引用RTの依頼・リプライへの返信の案）：LINE ログインで本人か確かめて、その案の承認の画面を開く
+  TICKET = new URLSearchParams(location.hash.slice(1)).get("t") || "";
+  if (p.get("page") === "own" && p.get("file") && TICKET) return openApprove(p.get("file"));
+  if (INAPP) { document.getElementById("sub").textContent = ""; show("Xカルテに戻って「選ぶ」を押し直してください。", true); return; }
+  if (p.get("page") === "own") return netaMain(liffId, "quote", "", p.get("file") || "");
+  K = p.get("k") || ""; FILE = p.get("file") || "";
+  if (!K || !FILE) { document.getElementById("sub").textContent = ""; show("開き方が正しくありません。LINE のカードの「選んで投稿」から開いてください。", true); return; }
+  document.getElementById("sub").textContent = FILE;
+  let data;
+  try {
+    const r = await fetch(API + "?action=cands&k=" + encodeURIComponent(K) + "&file=" + encodeURIComponent(FILE));
+    data = await r.json();
+  } catch (e) { show("候補を取得できませんでした: " + e.message, true); return; }
+  if (!data.ok) { show(data.error || "forbidden", true); return; }
+  if (!data.open) show("受付時間外です（6時〜24時）。", true);
+  render(data.cands || []);
+}
+
+async function go() {
+  const ids = [...document.querySelectorAll("input[name=ids]:checked")].map(c => c.value);
+  if (!ids.length) { show("投稿する案にチェックを入れてください。", true); return; }
+  const mk = ids.filter(id => MAKE_PIC.has(id));
+  // 直した文面（チェックした案の、直した本だけ）。{ "A-1": { "2": "文面" } }
+  const edits = {};
+  document.querySelectorAll("textarea.edit").forEach(ta => {
+    if (!ids.includes(ta.dataset.id) || ta.value === ta.dataset.orig) return;
+    (edits[ta.dataset.id] = edits[ta.dataset.id] || {})[ta.dataset.n] = ta.value;
+  });
+  const fixed = Object.keys(edits);
+  if (!confirm(ids.join("、") + " を投稿します。"
+    + (fixed.length ? "\n" + fixed.join("、") + " は直した文面で投稿します。" : "")
+    + (mk.length ? "\n" + mk.join("、") + " は先に画像を作って LINE に送ります（画像を見てから投稿）。\n" : "")
+    + "よろしいですか？")) return;
+  const b = document.getElementById("b");
+  b.disabled = true; b.textContent = "送信中…";
+  try {
+    // 本文は text/plain で送る（preflight を避ける）。受け口は JSON として読む
+    const d = OWNER ? await api({ action: "own_post", file: FILE, ids, edits })
+      : await (await fetch(API, { method: "POST", body: JSON.stringify({ action: "web_post", key: K, file: FILE, ids, edits }) })).json();
+    show(d.message || (d.ok ? "受け付けました" : "送れませんでした"), !d.ok);
+    if (d.ok) { document.getElementById("c").style.display = "block"; b.style.display = "none"; return; }
+  } catch (e) { show("送れませんでした: " + e.message, true); }
+  b.disabled = false; b.textContent = "チェックした案を投稿する";
+}
+
+// ---- ネタ提案ページ（リッチメニューの「ネタを渡す」→ ?page=neta、「引用RTを頼む」→ ?page=quote） ----
+const STATUS = {
+  neta: { queued: "受付（調査待ち）", running: "調査中", done: "ネタ帳に入りました", used: "案にしました",
+          failed: "調べられませんでした", dropped: "使えませんでした" },
+  quote: { queued: "受付（作成待ち）", running: "文面を作成中", done: "承認ページを準備中", used: "案ができました",
+           posted: "投稿しました", skipped: "投稿しませんでした", failed: "作れませんでした", dropped: "見送りました" },
+  reply: { used: "返信案ができました", posted: "返信しました", skipped: "返信しませんでした" },
+};
+const KIND_LABEL = { neta: "ネタ", quote: "引用RT", reply: "リプ返信" };
+
+// 一覧の「選んで投稿」：同じページの中で承認の画面に切り替える
+async function openApprove(file) {
+  OWNER = true; FILE = file;
+  for (const [id, v] of [["own", "none"], ["approve", "block"], ["back", TICKET && !INAPP ? "none" : "inline-block"], ["m", "none"], ["c", "none"]])
+    document.getElementById(id).style.display = v;
+  if (INAPP) { const k = document.getElementById("back"); k.textContent = "← Xカルテに戻る"; k.onclick = toApp; }
+  const b = document.getElementById("b");
+  b.style.display = "none"; b.disabled = false; b.textContent = "チェックした案を投稿する";
+  document.getElementById("sub").textContent = file;
+  document.getElementById("list").textContent = "";
+  window.scrollTo(0, 0);
+  let data;
+  try { data = await api({ action: "own_cands", file }); } catch (e) { show("候補を取得できませんでした: " + e.message, true); return; }
+  if (!data.ok) { show(data.message || data.error || "forbidden", true); return; }
+  if (!data.open) show("受付時間外です（6時〜24時）。", true);
+  render(data.cands || []);
+}
+
+function backToList() {
+  for (const [id, v] of [["approve", "none"], ["back", "none"], ["m", "none"], ["c", "none"], ["own", "block"]])
+    document.getElementById(id).style.display = v;
+  netaLoad();
+}
+
+function tab(kind) {
+  for (const k of ["neta", "quote"]) {
+    document.getElementById(k).style.display = k === kind ? "block" : "none";
+    document.getElementById("tab-" + k).className = k === kind ? "on" : "";
+  }
+  document.title = kind === "quote" ? "引用RTを頼む" : "ネタを渡す";
+  document.getElementById("nm").style.display = "none";
+}
+
+function netaMain(liffId, kind, url, file) {
+  document.getElementById("approve").style.display = "none";
+  document.getElementById("own").style.display = "block";
+  tab(kind);
+  // LINE の共有で URL だけ送ったときの返信のリンクから開くと、URL が入っている（言いたいことを足すだけでよい）
+  if (QUOTE_URL.test(url)) {
+    document.getElementById("qu").value = url;
+    document.getElementById("qt").focus();
+  }
+  let loggedIn = false;
+  try { loggedIn = !!(window.liff && liff.isLoggedIn()); } catch (e) {}
+  if (!loggedIn) {
+    // LINE の外（PC のブラウザなど）では LINE ログインを通してから戻ってくる
+    try { if (liffId && window.liff && !liff.isInClient()) { liff.login({ redirectUri: location.href }); return; } } catch (e) {}
+    document.getElementById("nlist").textContent = "";
+    document.getElementById("nb").disabled = document.getElementById("qb").disabled = true;
+    show("LINE のメニューから開いてください。", true, "nm");
+    return;
+  }
+  if (file) return openApprove(file);
+  netaLoad();
+}
+
+function tokens() {
+  const t = {};
+  try { t.id_token = liff.getIDToken() || ""; } catch (e) {}
+  try { t.access_token = liff.getAccessToken() || ""; } catch (e) {}
+  return t;
+}
+
+function count(id) {
+  document.getElementById(id + "-count").textContent = document.getElementById(id).value.length + " / 1000";
+}
+
+async function api(body) {
+  const r = await fetch(API, { method: "POST", body: JSON.stringify(Object.assign(body, TICKET ? { ticket: TICKET } : tokens())) });
+  return r.json();
+}
+
+const QUOTE_URL = /^https?:\/\/(?:www\.|mobile\.)?(?:x|twitter)\.com\/[A-Za-z0-9_]{1,15}\/status\/\d+/;
+
+async function netaSend(kind) {
+  const t = document.getElementById(kind === "quote" ? "qt" : "nt");
+  const u = document.getElementById("qu");
+  const text = t.value.trim(), url = kind === "quote" ? u.value.trim() : "";
+  if (kind === "neta" && !text) { show("ネタを書いてください。", true, "nm"); return; }
+  if (kind === "quote" && !QUOTE_URL.test(url)) { show("引用RTしたいポストの URL（https://x.com/…/status/…）を貼ってください。", true, "nm"); return; }
+  const b = document.getElementById(kind === "quote" ? "qb" : "nb"), label = b.textContent;
+  b.disabled = true; b.textContent = "送信中…";
+  try {
+    const d = await api({ action: "neta_submit", kind, text, url });
+    show(d.message || (d.ok ? "受け付けました" : "送れませんでした"), !d.ok, "nm");
+    if (d.ok) { t.value = ""; u.value = kind === "quote" ? "" : u.value; count(t.id); netaLoad(); }
+  } catch (e) { show("送れませんでした: " + e.message, true, "nm"); }
+  b.disabled = false; b.textContent = label;
+}
+
+function when(ts) {
+  const d = new Date(ts);
+  return (d.getMonth() + 1) + "/" + d.getDate() + " " + d.getHours() + ":" + String(d.getMinutes()).padStart(2, "0");
+}
+
+async function netaLoad() {
+  const list = document.getElementById("nlist");
+  let d;
+  try { d = await api({ action: "neta_list" }); } catch (e) { list.textContent = "読み込めませんでした: " + e.message; return; }
+  list.textContent = "";
+  if (!d.ok) { show(d.message || d.error || "読み込めませんでした", true, "nm"); return; }
+  if (!d.items.length) { list.appendChild(el("p", "sub", "まだありません。")); return; }
+  for (const n of d.items) {
+    const kind = KIND_LABEL[n.kind] ? n.kind : "neta";
+    const box = el("div", "item");
+    const top = el("div", "top");
+    top.appendChild(el("span", "kind", KIND_LABEL[kind]));
+    top.appendChild(el("span", "badge s-" + n.status, STATUS[kind][n.status] || n.status));
+    top.appendChild(el("span", "", when(n.ts)));
+    box.appendChild(top);
+    if (n.url) {
+      const a = el("a", "", n.url);
+      a.href = n.url; a.target = "_blank"; a.rel = "noopener";
+      box.appendChild(a);
+    }
+    if (kind !== "reply") box.appendChild(el("div", "q", n.text || (kind === "quote" ? "（言いたいことは Claude に任せる）" : "")));
+    if (n.title) box.appendChild(el("div", "ttl", n.title));
+    if (n.summary) box.appendChild(el("div", "sum", n.summary));
+    if (n.note) box.appendChild(el("div", "nt", n.note));
+    if ((kind === "quote" || kind === "reply") && n.status === "used" && n.file) {
+      const go = el("button", "", "選んで投稿");
+      go.type = "button";
+      go.onclick = () => openApprove(n.file);
+      box.appendChild(go);
+    }
+    list.appendChild(box);
+  }
+}
+
+function closeMe() {
+  if (INAPP) return toApp();
+  try { if (window.liff && liff.isInClient && liff.isInClient()) { liff.closeWindow(); return; } } catch (e) {}
+  window.close();
+  if (TICKET) setTimeout(() => show("受け付けました。この画面は、画面の端の「完了」や「×」で閉じてください。", false), 400);  // iPhone はページから閉じられないことがある
+}
+
+main();
+</script>
+</body>
+</html>

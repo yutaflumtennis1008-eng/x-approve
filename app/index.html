@@ -113,6 +113,9 @@ function h(tag, attrs, ...kids) {
   return e;
 }
 const link = (url, text, cls = '') => /^https:\/\//.test(url || '') ? h('a' + cls, { href: url, target: '_blank', rel: 'noopener noreferrer' }, text) : null;
+// 「選ぶ」。ホーム画面のアプリでは、別に開くブラウザの画面でなく、アプリの中で承認ページを開く（別の画面だと、文面を直すときにカーソルが出ない。2027-01-02）
+const pickLink = url => navigator.standalone && String(url).startsWith(new URL('../', location.href).href + '?') && url.includes('#t=')
+  ? h('a.btn', { href: 'pick.html' + url.slice(url.indexOf('?')) }, '選ぶ') : link(url, '選ぶ', '.btn');
 const fmt = n => Number(n).toLocaleString('ja-JP');
 const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } } };
 function toast(t) { $('toast').textContent = t; $('toast').style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => { $('toast').style.display = 'none'; }, 3500); }
@@ -264,7 +267,7 @@ function bellView(d) {
   if (!all.length) return [h('div.card.rest', null, 'お知らせはありません', h('p.sub', null, '取り組むことが新しく出たら、ここに出ます'))];
   return [h('div.card.list', { style: 'overflow:hidden' }, all.map(a => h('div' + (fresh.has(alertKey(a)) ? '.new' : ''), null, h('div.row', { style: 'align-items:flex-start' },
     h('div.grow', null, h('p.sub', null, stamp(a.at), fresh.has(alertKey(a)) ? ' ・新着' : ''), h('div', { style: 'font-weight:600' }, a.title), h('p.sub', null, a.body)),
-    a.failed ? failedOk(a.failed, a.neta) : link(a.url, '選ぶ', '.btn') || h('button.soft', { on: () => openTab(a.tab) }, '見る')))))];
+    a.failed ? failedOk(a.failed, a.neta) : pickLink(a.url) || h('button.soft', { on: () => openTab(a.tab) }, '見る')))))];
 }
 
 // ---- アイコンの赤丸の数字（ホーム画面のアイコンから開いたときに使える。閉じているあいだも数を変えるには、iPhone の決まりで通知の許可が要る） ----
@@ -400,7 +403,7 @@ function todoCards(d) {
   if (todo.length) {
     const n = todo.reduce((s, t) => s + t.count, 0);
     out.push(h('div.card', null, h('h3', null, `投稿案・返信案を選ぶ（${n}件）`),
-      todo.map(t => h('div.rule', null, h('div.row', null, h('div.grow', null, h('div', null, `${t.title} ${t.count}件`), h('p.sub', null, `受付は${dayLabel(t.until)}まで`)), link(t.url, '選ぶ', '.btn')),
+      todo.map(t => h('div.rule', null, h('div.row', null, h('div.grow', null, h('div', null, `${t.title} ${t.count}件`), h('p.sub', null, `受付は${dayLabel(t.until)}まで`)), pickLink(t.url)),
         h('details', null, h('summary', null, '中身を見る'), t.items.map(i => h('p.sub', { style: 'margin-bottom:6px' }, `${i.id}　${i.text}`)))))));
   }
   const bad = failedCard(d);
@@ -566,7 +569,7 @@ function planView(d) {
   const row = x => {
     const b = x.kind === 'event' && !x.draft ? h('button.soft', { on: submit(() => b, () => ({ type: 'event_done', event: x.id, done: !x.done }), x.done ? '戻しました' : '済みにしました') }, x.done ? '戻す' : '済み') : null;
     return h('div', null, h('div.row', { style: 'align-items:flex-start' }, h('div.grow', null, h('p.sub', null, `${dayLabel(x.date)}　${x.done ? '' : left(daysTo(x.date)).replace('今日まで', '今日')}`), h('div' + (x.done ? '.done' : ''), null, x.title), x.note ? h('p.sub', null, x.note) : null),
-      x.kind === 'decision' ? h('button.soft', { on: () => { tab = 'goal'; render(); const e = $('d-' + x.id); if (e) e.scrollIntoView(); } }, '見る') : x.url ? link(x.url, '選ぶ', '.btn') : b));
+      x.kind === 'decision' ? h('button.soft', { on: () => { tab = 'goal'; render(); const e = $('d-' + x.id); if (e) e.scrollIntoView(); } }, '見る') : x.url ? pickLink(x.url) : b));
   };
   const date = h('input', { type: 'date', id: 'ev-date', min: todayText() }), title = h('input', { type: 'text', id: 'ev-title', maxlength: '80', placeholder: '例：第3弾の配布を始める' });
   const add = h('button.full', { on: submit(() => add, () => { if (!date.value) throw new Error('日付を選んでください'); if (!title.value.trim()) throw new Error('予定の名前を書いてください'); return { type: 'event_add', date: date.value, title: title.value.trim() }; }, '予定を足しました') }, '足す');
@@ -632,8 +635,9 @@ async function newer() {
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { load(true); newer(); } });
 setInterval(() => { if (!document.hidden) load(true); }, 60e3);
 // 「選ぶ」を押してから3分は10秒おきに読み直し、選んだ案がすぐ消えるようにする（Windows 版の Pick と同じ）
-let pickedAt = 0;
-document.addEventListener('click', e => { if (e.target.closest && e.target.closest('a.btn')) pickedAt = Date.now(); });
+let pickedAt = +(sessionStorage.getItem('unei.picked') || 0);  // 承認ページから戻ったときに、この画面が読み込み直されていても続ける
+document.addEventListener('click', e => { if (e.target.closest && e.target.closest('a.btn')) { pickedAt = Date.now(); sessionStorage.setItem('unei.picked', pickedAt); } });
+window.addEventListener('pageshow', e => { if (e.persisted) load(true); });  // 承認ページから戻ったとき
 setInterval(() => { if (!document.hidden && Date.now() - pickedAt < 18e4) load(true); }, 10e3);
 (async () => {
   if (!await openKeys()) return pairView();
